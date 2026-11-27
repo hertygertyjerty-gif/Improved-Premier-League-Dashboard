@@ -26,7 +26,7 @@ It puts the full standings, each club's last five results with match details, th
 | Last 5 results for each club | ✅ | ✅ |
 | Matches remaining column | ✅ | ❌ |
 | Cards for each recent match (player and minute) from the table | ✅ | ❌ (only on the match page) |
-| Top scorers with photos beside the table | ✅ | ➖ Separate tab |
+| Top scorers with photos beside the table | ✅ Top 6 | ✅ Top 3 |
 | Top 10 news stories with an image for every story | ✅ | ➖ Separate tab |
 | Short summary of each news story | ✅ | ❌ |
 | Table, scorers and news on one screen | ✅ | ❌ |
@@ -35,6 +35,8 @@ It puts the full standings, each club's last five results with match details, th
 | Open source, so you can change anything | ✅ | ❌ |
 | Live scores during matches | ❌ | ✅ |
 | Upcoming fixtures | ❌ | ✅ |
+| Past seasons | ❌ | ✅ |
+| Assists and card leaders | ❌ | ✅ |
 | Video highlights | ❌ | ✅ |
 | Cost | Free | Free |
 
