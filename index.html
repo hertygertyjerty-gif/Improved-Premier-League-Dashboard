@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#202227">
+<title>Premier League</title>
+<style>
+:root{--page:#202227;--panel:#26282e;--panel2:#2d3037;--line:#41444d;--soft:#343740;--text:#f4f4f6;--muted:#aeb1bb;--green:#2da65c;--red:#ed4945;--draw:#858894;--purple:#b99ad1;--gold:#d7b45b}
+*{box-sizing:border-box}html{background:var(--page);scroll-behavior:smooth}body{margin:0;min-height:100vh;background:var(--page);color:var(--text);font:13px/1.35 Arial,Helvetica,sans-serif;border-top:1px solid #505159}
+button,a{font:inherit}.app{width:100%;max-width:2100px;margin:0 auto;padding:16px clamp(14px,1.8vw,34px) 28px}
+.topbar{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:15px}.pl-mark{width:48px;height:46px;flex:0 0 48px;display:grid;place-items:center}.pl-mark img{display:block;width:43px;height:44px;object-fit:contain}.brand{font-size:clamp(21px,2vw,29px);font-weight:700;letter-spacing:-.8px;white-space:nowrap}
+.update-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#24262c;border:1px solid #3e4048;border-radius:7px;padding:8px 11px;margin:0 0 11px;min-height:40px}.update-copy{display:flex;align-items:center;gap:8px;color:#c4c6ce;font-size:10.5px;min-width:0}.update-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#8b8d96}.update-dot.success{background:#36b46a;box-shadow:0 0 0 3px #36b46a20}.update-dot.warning{background:#d7a43e}.update-dot.error{background:#e25550}.loading-indicator{display:none;width:13px;height:13px;border:2px solid #555862;border-top-color:var(--purple);border-radius:50%;animation:spin .75s linear infinite;flex:0 0 13px}.update-strip.is-loading .loading-indicator{display:inline-block}@keyframes spin{to{transform:rotate(360deg)}}.update-controls{display:flex;align-items:center;gap:10px;margin-left:auto}.last-updated{font-size:10px;color:#a6a8b2;white-space:nowrap}.refresh-button{border:1px solid #666873;background:#353740;color:#f4f4f6;border-radius:5px;padding:6px 9px;font-size:10px;font-weight:600;cursor:pointer;white-space:nowrap}.refresh-button:hover:not(:disabled){background:#454751;border-color:#9496a0}.refresh-button:focus-visible{outline:2px solid #eee;outline-offset:2px}.refresh-button:disabled{opacity:.55;cursor:wait}
+.dashboard{display:grid;grid-template-columns:minmax(0,1.86fr) minmax(360px,.92fr);gap:clamp(14px,1.4vw,24px);align-items:start}.league-panel{min-width:0}.table-wrap{width:100%;max-width:100%;overflow:visible;border-bottom:1px solid var(--line)}table{border-collapse:collapse;width:100%;min-width:735px;table-layout:fixed;font-size:clamp(11px,.78vw,13px)}col.pos{width:27px}col.club{width:116px}col.stat{width:27px}col.gd{width:29px}col.pts{width:30px}col.remaining{width:40px}col.form{width:80px}col.scorers{width:215px}
+thead th{color:#aeb0ba;font-weight:400;font-size:11px;text-align:center;height:31px;border-bottom:1px solid #484a52;padding:3px 1px;white-space:normal;line-height:1.15}thead th:nth-child(2){text-align:left;padding-left:5px}thead th.form-head{padding-left:2px}thead th.scorers-head{text-align:left;padding-left:10px}
+tbody tr{height:37px;border-bottom:1px solid var(--soft)}tbody tr:hover{background:#ffffff07}tbody td{text-align:center;padding:3px 1px;font-size:clamp(10.5px,.72vw,12px);font-weight:600;white-space:nowrap}td.position{color:#dedfe4;font-weight:400;position:relative}tr.top-four td.position:before,tr.relegation td.position:before{content:"";position:absolute;width:3px;left:0;top:-1px;bottom:-1px;background:var(--rank-color,#4587f3)}tr.relegation td.position:before{background:#fa4a3f}td.club-cell{text-align:left;padding-left:3px;font-weight:400}.club{display:flex;align-items:center;gap:7px;min-width:0}.badge-wrap{width:22px;height:22px;display:grid;place-items:center;flex:0 0 22px}.crest-trigger{appearance:none;background:transparent;border:0;padding:0;width:22px;height:22px;display:grid;place-items:center;cursor:pointer;border-radius:50%}.crest-trigger:focus-visible{outline:1px solid #eee;outline-offset:2px}.badge{max-width:21px;max-height:21px;width:21px;height:21px;object-fit:contain;display:block}.badge-fallback{display:none;width:20px;height:20px;border-radius:50%;background:#41434b;border:1px solid #5a5d67;color:#f2f2f4;align-items:center;justify-content:center;font-size:7px;font-weight:700}.club-name{overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:600}.points{font-size:11px;font-weight:700}.remaining-cell{color:#d7d8de;font-weight:500}.form-cell{padding:3px 0}.form-list{display:flex;align-items:center;justify-content:center;gap:4px}.result{display:inline-grid;place-items:center;position:relative;flex:0 0 14px;width:14px;height:14px;padding:0;border:0;border-radius:50%;color:white;font-size:9px;font-weight:700;line-height:1;cursor:pointer;transition:transform .12s ease}.result:hover,.result:focus-visible{transform:scale(1.16);outline:1.5px solid #f8f8fa;outline-offset:2px;z-index:2}.result.win{background:var(--green)}.result.draw{background:var(--draw);color:#f2f2f5}.result.loss{background:var(--red)}.status{font-size:9px;transform:translateY(-.1px)}
+.scorers-cell{vertical-align:top;text-align:left!important;padding:5px 6px 7px 10px!important;white-space:normal!important;border-left:1px solid #464951;background:#23252b}.scorers-list{display:flex;flex-direction:column;gap:7px}.scorer{display:grid;grid-template-columns:18px 40px minmax(0,1fr) 20px;align-items:center;column-gap:6px;min-height:48px;padding:3px 0;border-bottom:1px solid #363941}.scorer:last-child{border-bottom:0}.scorer-rank{font-size:10px;color:#aeb0ba;text-align:center}.scorer-photo-wrap{width:40px;height:40px;border-radius:50%;overflow:hidden;background:#3a3c44;border:1px solid #626570;display:grid;place-items:center}.scorer-photo{width:100%;height:100%;object-fit:cover}.scorer-initials{font-size:10px;color:#e5e5e8;font-weight:700}.scorer-info{min-width:0;display:flex;flex-direction:column;gap:2px}.scorer-name{font-size:11.5px;font-weight:600;color:#f4f4f6;line-height:1.2;white-space:normal}.scorer-club{display:flex;align-items:center;gap:4px;min-width:0;color:#c0c2cb;font-size:10px;line-height:1.1}.scorer-club img{width:13px;height:13px;object-fit:contain;flex:0 0 13px}.scorer-club span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scorer-goals{font-size:12px;font-weight:700;text-align:right;color:#f4f4f6}.scorer-caption{font-size:9px;color:#888c96;font-weight:400;margin:0 0 5px 24px}
+.footer{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:10px;color:#9b9da7;font-size:9.5px;line-height:1.5}.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.legend-item{display:inline-flex;align-items:center;gap:4px}.legend .result{cursor:default;flex:0 0 13px;width:13px;height:13px;font-size:8px}.source-links a{color:#c2b0d4;text-decoration:underline;text-underline-offset:2px}.data-stamp{color:#858893}
+.news-panel{min-width:0;border-left:1px solid #555862;padding-left:clamp(14px,1.4vw,23px);min-height:100%;}.news-heading{font-size:clamp(22px,2vw,29px);font-weight:700;letter-spacing:-.8px;margin:0 0 3px;line-height:1.15}.news-subtitle{font-size:9.5px;color:#9ea1ac;letter-spacing:.55px;text-transform:uppercase;margin:0 0 12px}.news-ranking-note{font-size:9px;line-height:1.35;color:#858995;margin:-5px 0 12px}.news-list{display:flex;flex-direction:column;gap:12px}.news-card{padding-bottom:11px;border-bottom:1px solid #3b3e46;min-width:0}.news-card:last-child{border-bottom:0}.news-image-link{display:block;position:relative;border-radius:6px;overflow:hidden;background:#30333b;aspect-ratio:16/9;margin-bottom:8px}.news-image{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s ease}.news-image-link:hover .news-image{transform:scale(1.025)}.news-rank{position:absolute;top:8px;left:8px;display:grid;place-items:center;min-width:27px;height:27px;border-radius:5px;background:#17191ecf;border:1px solid #ffffff33;color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(5px)}.news-title-row{display:flex;align-items:flex-start;gap:5px}.news-title{display:block;color:#f3f3f5;font-size:14px;font-weight:700;line-height:1.3;text-decoration:none;flex:1;min-width:0}.news-title:hover{text-decoration:underline;text-underline-offset:2px;color:#fff}.news-title:focus-visible{outline:2px solid #ddd;outline-offset:2px}.news-info-button{appearance:none;border:1px solid #60636d;background:#30333b;color:#c9cbd2;border-radius:50%;width:19px;height:19px;flex:0 0 19px;padding:0;font-size:11px;cursor:pointer}.news-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:6px}.news-source{font-size:9.5px;color:#b6b8c1}.news-pill{display:inline-block;border:1px solid #444750;border-radius:10px;padding:2px 6px;background:#303239;color:#b7bac3;font-size:8.5px;line-height:1.2}.news-age{font-size:9px;color:#858995;margin-left:auto}.news-summary{display:none;margin-top:7px;padding:10px 11px;border-radius:6px;border:1px solid #4a4d57;background:#191b20;color:#c9cbd3;font-size:11px;line-height:1.58;white-space:pre-line}.news-summary-coverage{display:block;margin-top:8px;padding-top:6px;border-top:1px solid #393c45;color:#8e929d;font-size:9px;line-height:1.4;white-space:normal}.news-card.summary-open .news-summary{display:block}.news-image-credit{font-size:8.5px;color:#777b86;margin-top:4px}
+#tooltip{display:none;position:fixed;z-index:120;width:348px;max-width:calc(100vw - 20px);padding:12px 13px 11px;border:1px solid #555863;border-radius:9px;background:#17191e;color:#f5f5f7;box-shadow:0 10px 28px #0007;max-height:calc(100vh - 20px);overflow:auto;overscroll-behavior:contain}#tooltip.visible{display:block}.tip-date{color:#b7b9c3;font-size:10.5px;margin-bottom:8px}.tip-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.tip-team{font-size:11px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}.tip-team.away{text-align:right}.tip-score{font-size:18px;font-weight:700;white-space:nowrap;letter-spacing:.4px}.tip-divider{height:1px;background:#383a43;margin:10px 0 8px}.tip-card-heading{font-size:9px;color:#9295a0;letter-spacing:.65px;text-transform:uppercase;margin:0 0 7px}.tip-card-teams{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);gap:9px;align-items:stretch}.tip-card-team{min-width:0}.tip-card-team-title{font-size:10px;line-height:1.25;font-weight:700;color:#e8e9ed;margin-bottom:5px;overflow-wrap:anywhere}.tip-card-divider{width:1px;background:#42444d}.tip-card-list{list-style:none;padding:0;margin:0}.tip-card-list li{display:flex;align-items:center;gap:4px;margin:4px 0 0;min-width:0;font-size:9.5px;line-height:1.2;color:#d4d5da}.tip-player{overflow-wrap:anywhere}.tip-minute{flex:0 0 auto;margin-left:auto;white-space:nowrap;color:#aeb0b9;font-size:9px}.card-icon{display:inline-block;flex:0 0 7px;width:7px;height:10px;border-radius:1px;border:1px solid #ffffff33}.card-icon.yellow{background:#ffd84d}.card-icon.red{background:#f0443e}.tip-note{font-size:9.5px;color:#9b9da7;margin-top:4px}.tip-note.incomplete,.tip-unavailable{color:#d8b46d;font-size:9.5px;line-height:1.35;margin-top:4px}
+#club-tooltip{display:none;position:fixed;z-index:110;align-items:center;gap:8px;background:#17191e;border:1px solid #565963;border-radius:8px;padding:7px 9px;box-shadow:0 8px 20px #0008;pointer-events:none;max-width:210px}#club-tooltip.visible{display:flex}#club-tooltip img{width:34px;height:34px;object-fit:contain;flex:0 0 34px}#club-tooltip span{font-size:11px;font-weight:600;color:#f2f2f4}
+
+.tip-counts{margin-top:9px;padding-top:7px;border-top:1px solid #383a43}.tip-counts-label{font-size:8.5px;letter-spacing:.55px;text-transform:uppercase;color:#858995;margin-bottom:4px}.tip-count-row{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;align-items:center;gap:7px;padding:3px 0;color:#c7c9d0;font-size:9px}.tip-count-row strong{font-size:9px;color:#b9bbc4;overflow-wrap:anywhere}.tip-count-row span{white-space:nowrap}.tip-count-row .card-icon{margin-right:3px;vertical-align:middle}.news-image-placeholder{display:grid;place-items:center;width:100%;height:100%;min-height:96px;background:linear-gradient(135deg,#252830,#353943);color:#aeb2bd;font-size:11px;letter-spacing:.2px}.news-graphic{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--club) 78%,#fff 8%),color-mix(in srgb,var(--club) 55%,#0d0e12) 70%);color:#fff}.news-graphic-crest{width:min(30%,92px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 8px #0006)}.news-graphic-name{font-size:13px;font-weight:700;letter-spacing:.2px;text-shadow:0 1px 3px #0008}.news-image-link.image-unavailable{background:#282b32}.news-image-link.image-unavailable::after{content:'Image unavailable';position:absolute;inset:0;display:grid;place-items:center;color:#aeb2bd;font-size:11px;background:linear-gradient(135deg,#252830,#353943)}
+@media(max-width:1250px){.dashboard{grid-template-columns:minmax(0,1fr)}.news-panel{border-left:0;border-top:1px solid #555862;padding:16px 0 0}.news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.news-card{padding-bottom:12px}.news-image-link{aspect-ratio:16/8.3}}
+@media(max-width:760px){.app{padding:12px 10px 20px}.topbar{gap:8px;margin-bottom:11px}.pl-mark{width:37px;height:39px;flex-basis:37px}.pl-mark img{width:36px;height:37px}.brand{font-size:21px;letter-spacing:-.55px}.update-strip{align-items:flex-start}.update-copy{width:100%;line-height:1.4}.update-controls{width:100%;justify-content:space-between;margin-left:0}.last-updated{white-space:normal}table{min-width:735px}.result{width:18px;height:18px;flex-basis:18px;font-size:10px}.form-list{gap:5px}.news-list{grid-template-columns:1fr}.news-image-link{aspect-ratio:16/8.6}.news-title{font-size:13px}#tooltip{padding:11px 12px}}
+@media(max-width:420px){.brand{font-size:19px}.scorers-cell{padding-left:7px!important;padding-right:4px!important}.scorer{grid-template-columns:16px 36px minmax(0,1fr) 18px;column-gap:4px}.scorer-photo-wrap{width:36px;height:36px}.news-image-link{aspect-ratio:16/9}.footer{font-size:9px}}
+
+/* Responsive redesign: never force the page or a section to scroll horizontally. */
+html,body{max-width:100%;overflow-x:clip}
+.app,.dashboard,.league-panel,.news-panel,.table-wrap{min-width:0;max-width:100%}
+.dashboard>*{min-width:0}
+.news-title,.news-source,.news-summary,.club-name,.scorer-name{overflow-wrap:anywhere}
+.mobile-standings,.mobile-scorers{display:none}
+
+@media(max-width:1100px){
+  .table-wrap{display:none}
+  .mobile-standings,.mobile-scorers{display:block}
+  .mobile-standings{display:flex;flex-direction:column;gap:9px;width:100%;}
+  .club-card{min-width:0;width:100%;padding:11px 12px 10px;background:linear-gradient(180deg,#292c33,#25272e);border:1px solid #41444d;border-radius:9px;position:relative;}
+  .club-card.top-four{border-left:3px solid #4587f3;padding-left:10px}
+  .club-card.top-four:nth-child(4){border-left-color:#ed8b26}
+  .club-card.relegation{border-left:3px solid #fa4a3f;padding-left:10px}
+  .club-card-head{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;margin-bottom:10px}
+  .mobile-rank{font-size:13px;color:#aeb1bb;text-align:center;font-variant-numeric:tabular-nums}
+  .mobile-club{gap:8px;min-width:0}
+  .mobile-club .badge-wrap{width:29px;height:29px;flex-basis:29px}
+  .mobile-club .crest-trigger{width:29px;height:29px}
+  .mobile-club .badge{width:27px;height:27px;max-width:27px;max-height:27px}
+  .mobile-club .badge-fallback{width:26px;height:26px;font-size:8px}
+  .mobile-club .club-name{font-size:14px;white-space:normal;line-height:1.2}
+  .mobile-points{display:flex;align-items:baseline;gap:5px;padding:5px 9px;border-radius:6px;background:#353842;white-space:nowrap}
+  .mobile-points span{font-size:8px;letter-spacing:.5px;color:#aeb1bb}
+  .mobile-points strong{font-size:17px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+  .club-card-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .mobile-stat{min-width:0;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:6px 7px;border-radius:5px;background:#202228;border:1px solid #353841}
+  .mobile-stat-label{font-size:9px;color:#9296a2;overflow-wrap:anywhere}
+  .mobile-stat-value{font-size:12px;font-weight:700;color:#f4f4f6;font-variant-numeric:tabular-nums}
+  .mobile-form-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid #3b3e47;min-width:0}
+  .mobile-form-label{font-size:10px;color:#aeb1bb;flex:0 0 auto}
+  .mobile-form-row .form-list{justify-content:flex-end;gap:7px;min-width:0}
+  .mobile-form-row .result{width:21px;height:21px;flex-basis:21px;font-size:11px}
+  .mobile-scorers{margin-top:19px;padding-top:14px;border-top:1px solid #555862;min-width:0}
+  .mobile-section-title{font-size:clamp(19px,4vw,24px);font-weight:700;letter-spacing:-.5px;margin:0 0 9px}
+  .mobile-scorer-list{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .mobile-scorers .scorer{grid-template-columns:25px 48px minmax(0,1fr) 32px;column-gap:9px;min-height:58px;padding:6px 8px;border:1px solid #393c45;border-radius:7px;background:#26282e}
+  .mobile-scorers .scorer-rank{font-size:12px}
+  .mobile-scorers .scorer-photo-wrap{width:46px;height:46px}
+  .mobile-scorers .scorer-name{font-size:13px}
+  .mobile-scorers .scorer-club{font-size:11px}
+  .mobile-scorers .scorer-club img{width:15px;height:15px;flex-basis:15px}
+  .mobile-scorers .scorer-goals{font-size:15px}
+  .footer{font-size:10px;gap:8px}
+}
+
+@media(max-width:760px){
+  .app{padding:10px 10px 20px}
+  .topbar{gap:8px;margin-bottom:10px;min-height:42px}
+  .pl-mark{width:36px;height:38px;flex-basis:36px}
+  .pl-mark img{width:35px;height:36px}
+  .brand{font-size:clamp(20px,6vw,24px);letter-spacing:-.55px;white-space:normal}
+  .update-strip{padding:9px 10px;gap:8px}
+  .update-copy{width:100%;font-size:11px;line-height:1.4}
+  .update-controls{width:100%;justify-content:space-between;align-items:center;gap:8px;margin-left:0}
+  .last-updated{white-space:normal;font-size:10px;line-height:1.35}
+  .refresh-button{font-size:11px;padding:7px 9px;flex:0 0 auto}
+  .dashboard{grid-template-columns:minmax(0,1fr);gap:18px}
+  .news-panel{border-left:0;border-top:1px solid #555862;padding:15px 0 0;min-height:0}
+  .news-heading{font-size:24px}
+  .news-subtitle{margin-bottom:9px}
+  .news-ranking-note{margin:-3px 0 10px;font-size:10px}
+  .news-list{display:flex;flex-direction:column;gap:13px}
+  .news-card{padding-bottom:12px}
+  .news-image-link{aspect-ratio:16/9;margin-bottom:8px}
+  .news-title{font-size:15px;line-height:1.35}
+  .news-meta{gap:6px}
+  .news-source{font-size:10px}
+  .news-pill{font-size:9px}
+  .news-summary{font-size:12px;line-height:1.5;padding:9px 10px}
+  .news-info-button{width:26px;height:26px;flex-basis:26px;font-size:13px}
+  #tooltip{max-width:calc(100vw - 16px);padding:10px}
+  .tip-card-teams{gap:6px}
+  .tip-card-team-title{font-size:9px}
+  .tip-card-list li{font-size:9px}
+  .footer{font-size:9.5px}
+}
+
+@media(max-width:420px){
+  .app{padding-left:8px;padding-right:8px}
+  .club-card{padding:9px 9px 9px}
+  .club-card.top-four,.club-card.relegation{padding-left:7px}
+  .club-card-head{grid-template-columns:21px minmax(0,1fr) auto;gap:6px;margin-bottom:8px}
+  .mobile-club{gap:6px}
+  .mobile-club .club-name{font-size:13px}
+  .mobile-points{padding:5px 7px}
+  .mobile-points strong{font-size:16px}
+  .club-card-stats{gap:5px;margin-bottom:8px}
+  .mobile-stat{padding:6px 5px;gap:2px;align-items:flex-start;flex-direction:column}
+  .mobile-stat-label{font-size:8px}
+  .mobile-stat-value{font-size:12px}
+  .mobile-form-row .form-list{gap:6px}
+  .mobile-form-row .result{width:20px;height:20px;flex-basis:20px}
+  .mobile-scorers .scorer{grid-template-columns:20px 43px minmax(0,1fr) 26px;column-gap:7px;padding:6px}
+  .mobile-scorers .scorer-photo-wrap{width:42px;height:42px}
+  .mobile-scorers .scorer-name{font-size:12px}
+  .mobile-scorers .scorer-club{font-size:10px}
+  .news-image-link{aspect-ratio:16/9}
+  .news-title{font-size:14px}
+  .tip-teams{gap:5px}
+  .tip-team{font-size:10px}
+  .tip-score{font-size:16px}
+  .tip-card-teams{gap:5px}
+  .tip-card-list li{font-size:8px;gap:3px}
+  .tip-minute{font-size:8px}
+  .footer{font-size:9px}
+}
+
+@media(max-width:340px){
+  .mobile-form-row{align-items:flex-start;flex-direction:column;gap:7px}
+  .mobile-form-row .form-list{justify-content:flex-start}
+  .mobile-stat{padding:5px 4px}
+  .mobile-stat-value{font-size:11px}
+  .mobile-club .club-name{font-size:12px}
+  .mobile-scorers .scorer{grid-template-columns:18px 38px minmax(0,1fr) 24px;column-gap:5px}
+  .mobile-scorers .scorer-photo-wrap{width:37px;height:37px}
+}
+
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="pl-mark" aria-label="Premier League logo"><img src="https://logo.premierleague.com/img/lion-light.svg" alt="Premier League lion logo"></div>
+    <div class="brand">Premier League</div>
+  </header>
+
+  <section class="update-strip" aria-live="polite" aria-atomic="true">
+    <div class="update-copy"><span id="update-dot" class="update-dot warning" aria-hidden="true"></span><span id="update-status-text">Showing saved information while checking for updates…</span><span id="loading-indicator" class="loading-indicator" aria-hidden="true"></span></div>
+    <div class="update-controls"><span class="last-updated" id="last-updated">Last updated: saved snapshot · waiting for refresh</span><button type="button" id="refresh-button" class="refresh-button" title="Retrieve the latest standings, scorers and news">↻ Update now</button></div>
+  </section>
+
+  <main class="dashboard">
+    <section class="league-panel" aria-label="Premier League standings">
+      <div class="table-wrap">
+        <table id="league-table" aria-label="Premier League table">
+          <colgroup>
+            <col class="pos"><col class="club">
+            <col class="stat"><col class="stat"><col class="stat"><col class="stat"><col class="stat"><col class="stat"><col class="gd"><col class="pts"><col class="remaining"><col class="form"><col class="scorers">
+          </colgroup>
+          <thead><tr>
+            <th aria-label="Position"></th><th>Club</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th><th>Matches<br>Remaining</th><th class="form-head">Last 5</th><th class="scorers-head">Top 6 Goalscorers</th>
+          </tr></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <section id="mobile-standings" class="mobile-standings" aria-label="Premier League standings on small screens"></section>
+      <section id="mobile-scorers" class="mobile-scorers" aria-label="Top six goalscorers on small screens">
+        <h2 class="mobile-section-title">Top 6 Goalscorers</h2>
+        <div id="mobile-scorer-list" class="mobile-scorer-list"></div>
+      </section>
+      <div class="footer">
+        <div class="legend" aria-label="Form key">
+          <span class="legend-item"><span class="result win" aria-hidden="true">✓</span> Win</span>
+          <span class="legend-item"><span class="result draw" aria-hidden="true">−</span> Draw</span>
+          <span class="legend-item"><span class="result loss" aria-hidden="true">×</span> Loss</span>
+          <span>Hover, focus or tap a result for match details.</span>
+        </div>
+        <div class="source-links"><span id="snapshot-note">Saved standings through 2 November 2026</span> · <a href="https://www.premierleague.com/en/tables/premier-league" target="_blank" rel="noreferrer">League table source</a> · <a href="https://www.premierleague.com/en/stats" target="_blank" rel="noreferrer">Player statistics</a><br><span class="data-stamp">Matches remaining = 38 minus played. Kick-off times are displayed in UK local time. Player-level card events are shown when the match feed supplies player and minute details; aggregate totals remain as a fallback.</span></div>
+      </div>
+    </section>
+
+    <aside class="news-panel" aria-label="Premier League news">
+      <h1 class="news-heading">News</h1>
+      <p class="news-subtitle">Top 10 Premier League stories</p>
+      <p class="news-ranking-note">Ranked using available prominence, coverage and freshness signals. Publisher-wide readership figures are not consistently public.</p>
+      <div id="news-list" class="news-list"></div>
+      <div id="news-stamp" class="data-stamp" style="padding:3px 0 10px;font-size:9px"></div>
+    </aside>
+  </main>
+</div>
+<div id="tooltip" role="tooltip" aria-live="polite"></div>
+<div id="club-tooltip" role="tooltip"><img alt=""><span></span></div>
+
+<script>
+(() => {
+  'use strict';
+  // SET THIS to your own data Worker's address (see README, step 3).
+  const WORKER_BASE = 'https://premier-league-data.YOUR-SUBDOMAIN.workers.dev';
+  const DATA_ENDPOINT = WORKER_BASE + '/api/table';
+  const SCORERS_ENDPOINT = WORKER_BASE + '/api/scorers';
+  const NEWS_ENDPOINT = WORKER_BASE + '/api/news';
+  const SEASON = '2026-27';
+  const CACHE_KEYS = {table:'premier-league-table-cache-v7',scorers:'premier-league-scorers-cache-v4',news:'premier-league-news-cache-v5'};
+  const SNAPSHOT = {"season":"2026-27","updatedAt":"2026-11-27T22:38:23.567Z","source":"Open-Matchday","sourceUrl":"https://github.com/oladeeayo/open-matchday","sourceLastModified":null,"teams":[{"name":"Arsenal","display":"Arsenal","short":"ARS","badge":3,"mp":11,"w":9,"d":1,"l":1,"gf":17,"ga":7,"gd":10,"pts":28,"logo":"https://resources.premierleague.com/premierleague/badges/70/t3.png"},{"name":"Brighton","display":"Brighton","short":"BHA","badge":36,"mp":11,"w":7,"d":1,"l":3,"gf":26,"ga":9,"gd":17,"pts":22,"logo":"https://resources.premierleague.com/premierleague/badges/70/t36.png"},{"name":"Manchester City","display":"Man City","short":"MCI","badge":43,"mp":11,"w":7,"d":1,"l":3,"gf":22,"ga":14,"gd":8,"pts":22,"logo":"https://resources.premierleague.com/premierleague/badges/70/t43.png"},{"name":"Liverpool","display":"Liverpool","short":"LIV","badge":14,"mp":11,"w":6,"d":3,"l":2,"gf":18,"ga":10,"gd":8,"pts":21,"logo":"https://resources.premierleague.com/premierleague/badges/70/t14.png"},{"name":"Bournemouth","display":"Bournemouth","short":"BOU","badge":91,"mp":11,"w":5,"d":3,"l":3,"gf":18,"ga":14,"gd":4,"pts":18,"logo":"https://resources.premierleague.com/premierleague/badges/70/t91.png"},{"name":"Brentford","display":"Brentford","short":"BRE","badge":94,"mp":11,"w":4,"d":5,"l":2,"gf":20,"ga":11,"gd":9,"pts":17,"logo":"https://resources.premierleague.com/premierleague/badges/70/t94.png"},{"name":"Leeds United","display":"Leeds","short":"LEE","badge":2,"mp":11,"w":4,"d":5,"l":2,"gf":14,"ga":9,"gd":5,"pts":17,"logo":"https://resources.premierleague.com/premierleague/badges/70/t2.png"},{"name":"Chelsea","display":"Chelsea","short":"CHE","badge":8,"mp":11,"w":5,"d":1,"l":5,"gf":20,"ga":20,"gd":0,"pts":16,"logo":"https://resources.premierleague.com/premierleague/badges/70/t8.png"},{"name":"Everton","display":"Everton","short":"EVE","badge":11,"mp":11,"w":4,"d":4,"l":3,"gf":12,"ga":14,"gd":-2,"pts":16,"logo":"https://resources.premierleague.com/premierleague/badges/70/t11.png"},{"name":"Tottenham Hotspur","display":"Tottenham","short":"TOT","badge":6,"mp":11,"w":4,"d":3,"l":4,"gf":12,"ga":11,"gd":1,"pts":15,"logo":"https://resources.premierleague.com/premierleague/badges/70/t6.png"},{"name":"Hull City","display":"Hull","short":"HUL","badge":88,"mp":11,"w":3,"d":5,"l":3,"gf":13,"ga":11,"gd":2,"pts":14,"logo":"https://resources.premierleague.com/premierleague/badges/70/t88.png"},{"name":"Aston Villa","display":"Aston Villa","short":"AVL","badge":7,"mp":11,"w":3,"d":5,"l":3,"gf":14,"ga":17,"gd":-3,"pts":14,"logo":"https://resources.premierleague.com/premierleague/badges/70/t7.png"},{"name":"Newcastle United","display":"Newcastle","short":"NEW","badge":4,"mp":11,"w":3,"d":4,"l":4,"gf":15,"ga":18,"gd":-3,"pts":13,"logo":"https://resources.premierleague.com/premierleague/badges/70/t4.png"},{"name":"Coventry City","display":"Coventry","short":"COV","badge":9,"mp":11,"w":4,"d":0,"l":7,"gf":13,"ga":21,"gd":-8,"pts":12,"logo":"https://resources.premierleague.com/premierleague/badges/70/t9.png"},{"name":"Fulham","display":"Fulham","short":"FUL","badge":54,"mp":11,"w":2,"d":5,"l":4,"gf":11,"ga":13,"gd":-2,"pts":11,"logo":"https://resources.premierleague.com/premierleague/badges/70/t54.png"},{"name":"Ipswich Town","display":"Ipswich Town","short":"IPS","badge":40,"mp":11,"w":3,"d":2,"l":6,"gf":15,"ga":22,"gd":-7,"pts":11,"logo":"https://resources.premierleague.com/premierleague/badges/70/t40.png"},{"name":"Nottingham Forest","display":"Nottm Forest","short":"NFO","badge":17,"mp":11,"w":2,"d":3,"l":6,"gf":9,"ga":15,"gd":-6,"pts":9,"logo":"https://resources.premierleague.com/premierleague/badges/70/t17.png"},{"name":"Sunderland","display":"Sunderland","short":"SUN","badge":56,"mp":11,"w":2,"d":3,"l":6,"gf":8,"ga":17,"gd":-9,"pts":9,"logo":"https://resources.premierleague.com/premierleague/badges/70/t56.png"},{"name":"Manchester United","display":"Man Utd","short":"MUN","badge":1,"mp":11,"w":1,"d":5,"l":5,"gf":14,"ga":23,"gd":-9,"pts":8,"logo":"https://resources.premierleague.com/premierleague/badges/70/t1.png"},{"name":"Crystal Palace","display":"Palace","short":"CRY","badge":31,"mp":11,"w":2,"d":1,"l":8,"gf":12,"ga":27,"gd":-15,"pts":7,"logo":"https://resources.premierleague.com/premierleague/badges/70/t31.png"}],"matches":[{"date":"2026-08-21","time":"20:00","home":"Arsenal","away":"Coventry City","hs":3,"as":0,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-22","time":"12:30","home":"Hull City","away":"Manchester United","hs":2,"as":0,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-22","time":"15:00","home":"Everton","away":"Crystal Palace","hs":2,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-22","time":"15:00","home":"Ipswich Town","away":"Sunderland","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-22","time":"15:00","home":"Nottingham Forest","away":"Leeds United","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-22","time":"17:30","home":"Brentford","away":"Tottenham Hotspur","hs":3,"as":0,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-23","time":"14:00","home":"Brighton","away":"Aston Villa","hs":4,"as":0,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-08-23","time":"14:00","home":"Manchester City","away":"Bournemouth","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-23","time":"16:30","home":"Newcastle United","away":"Liverpool","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":5,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-24","time":"20:00","home":"Fulham","away":"Chelsea","hs":2,"as":3,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-28","time":"20:00","home":"Crystal Palace","away":"Manchester City","hs":1,"as":4,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-29","time":"12:30","home":"Liverpool","away":"Nottingham Forest","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"Open-Matchday","homeYellow":4,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-29","time":"15:00","home":"Bournemouth","away":"Everton","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-29","time":"15:00","home":"Coventry City","away":"Hull City","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-29","time":"17:30","home":"Tottenham Hotspur","away":"Newcastle United","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-30","time":"14:00","home":"Chelsea","away":"Brighton","hs":4,"as":3,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-30","time":"14:00","home":"Leeds United","away":"Brentford","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-30","time":"14:00","home":"Sunderland","away":"Fulham","hs":1,"as":0,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-30","time":"16:30","home":"Manchester United","away":"Ipswich Town","hs":5,"as":2,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-08-31","time":"20:00","home":"Aston Villa","away":"Arsenal","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-04","time":"20:00","home":"Ipswich Town","away":"Liverpool","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"12:30","home":"Newcastle United","away":"Bournemouth","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"15:00","home":"Brentford","away":"Sunderland","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"15:00","home":"Brighton","away":"Leeds United","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"15:00","home":"Fulham","away":"Crystal Palace","hs":2,"as":3,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"15:00","home":"Manchester City","away":"Coventry City","hs":1,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"15:00","home":"Nottingham Forest","away":"Tottenham Hotspur","hs":0,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-05","time":"17:30","home":"Hull City","away":"Aston Villa","hs":0,"as":0,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-06","time":"14:00","home":"Everton","away":"Manchester United","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-06","time":"16:30","home":"Arsenal","away":"Chelsea","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"15:00","home":"Aston Villa","away":"Nottingham Forest","hs":1,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":5,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"15:00","home":"Bournemouth","away":"Brentford","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":5,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"15:00","home":"Chelsea","away":"Hull City","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":5,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"15:00","home":"Crystal Palace","away":"Ipswich Town","hs":2,"as":3,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":3,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"15:00","home":"Liverpool","away":"Fulham","hs":0,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"17:30","home":"Tottenham Hotspur","away":"Everton","hs":0,"as":0,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-12","time":"20:00","home":"Sunderland","away":"Arsenal","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":6,"awayYellow":2,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-13","time":"14:00","home":"Coventry City","away":"Brighton","hs":0,"as":5,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":0,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-13","time":"16:30","home":"Manchester United","away":"Manchester City","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-09-14","time":"20:00","home":"Leeds United","away":"Newcastle United","hs":4,"as":1,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-18","time":"20:00","home":"Brentford","away":"Chelsea","hs":3,"as":0,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-19","time":"12:30","home":"Tottenham Hotspur","away":"Aston Villa","hs":2,"as":3,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-19","time":"15:00","home":"Brighton","away":"Arsenal","hs":3,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":4,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-19","time":"15:00","home":"Everton","away":"Ipswich Town","hs":1,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":1,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-09-19","time":"15:00","home":"Newcastle United","away":"Hull City","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-19","time":"17:30","home":"Nottingham Forest","away":"Coventry City","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-20","time":"14:00","home":"Bournemouth","away":"Liverpool","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-20","time":"14:00","home":"Leeds United","away":"Crystal Palace","hs":0,"as":0,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-20","time":"14:00","home":"Manchester City","away":"Sunderland","hs":5,"as":3,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-09-20","time":"16:30","home":"Fulham","away":"Manchester United","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":3,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"12:30","home":"Arsenal","away":"Leeds United","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"15:00","home":"Aston Villa","away":"Brentford","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":5,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"15:00","home":"Chelsea","away":"Bournemouth","hs":5,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"15:00","home":"Ipswich Town","away":"Fulham","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"15:00","home":"Sunderland","away":"Brighton","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"Open-Matchday","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-10","time":"17:30","home":"Manchester United","away":"Tottenham Hotspur","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"Open-Matchday","homeYellow":4,"awayYellow":3,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-11","time":"14:00","home":"Crystal Palace","away":"Nottingham Forest","hs":3,"as":1,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-11","time":"14:00","home":"Hull City","away":"Everton","hs":2,"as":2,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"Open-Matchday","homeYellow":2,"awayYellow":0,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-11","time":"16:30","home":"Liverpool","away":"Manchester City","hs":0,"as":3,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"Open-Matchday","homeYellow":4,"awayYellow":2,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-12","time":"20:00","home":"Coventry City","away":"Newcastle United","hs":4,"as":1,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"Open-Matchday","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-17","time":"12:30","home":"Everton","away":"Chelsea","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"ESPN","homeYellow":3,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-17","time":"15:00","home":"Brentford","away":"Liverpool","hs":1,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":4,"awayYellow":3,"homeRed":2,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-17","time":"15:00","home":"Fulham","away":"Hull City","hs":1,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":2,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-17","time":"15:00","home":"Manchester City","away":"Ipswich Town","hs":3,"as":2,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-17","time":"17:30","home":"Newcastle United","away":"Aston Villa","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"ESPN","homeYellow":6,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-18","time":"14:00","home":"Bournemouth","away":"Sunderland","hs":2,"as":0,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":3,"awayYellow":2,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-18","time":"14:00","home":"Brighton","away":"Crystal Palace","hs":5,"as":0,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-18","time":"14:00","home":"Leeds United","away":"Manchester United","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-18","time":"16:30","home":"Nottingham Forest","away":"Arsenal","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"16:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-19","time":"20:00","home":"Tottenham Hotspur","away":"Coventry City","hs":3,"as":1,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-23","time":"20:00","home":"Ipswich Town","away":"Nottingham Forest","hs":1,"as":1,"tz":"BST","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-24","time":"12:30","home":"Aston Villa","away":"Manchester City","hs":2,"as":1,"tz":"BST","sourceCETMinus1Time":"12:30","kickoffSource":"ESPN","homeYellow":4,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-24","time":"15:00","home":"Arsenal","away":"Everton","hs":2,"as":0,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-24","time":"15:00","home":"Coventry City","away":"Fulham","hs":0,"as":1,"tz":"BST","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-24","time":"17:30","home":"Chelsea","away":"Tottenham Hotspur","hs":0,"as":2,"tz":"BST","sourceCETMinus1Time":"17:30","kickoffSource":"ESPN","homeYellow":4,"awayYellow":3,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-25","time":"14:00","home":"Crystal Palace","away":"Newcastle United","hs":0,"as":2,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":3,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-25","time":"14:00","home":"Hull City","away":"Brentford","hs":1,"as":1,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-25","time":"14:00","home":"Liverpool","away":"Brighton","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-25","time":"14:00","home":"Manchester United","away":"Bournemouth","hs":0,"as":3,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":4,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-25","time":"16:30","home":"Sunderland","away":"Leeds United","hs":0,"as":0,"tz":"GMT","sourceCETMinus1Time":"16:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"12:30","home":"Chelsea","away":"Manchester United","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"12:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":6,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"15:00","home":"Bournemouth","away":"Leeds United","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"15:00","home":"Brentford","away":"Nottingham Forest","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"15:00","home":"Coventry City","away":"Sunderland","hs":3,"as":1,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"15:00","home":"Hull City","away":"Ipswich Town","hs":2,"as":2,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":3,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"15:00","home":"Manchester City","away":"Brighton","hs":0,"as":1,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"17:30","home":"Tottenham Hotspur","away":"Crystal Palace","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"17:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-10-31","time":"20:00","home":"Aston Villa","away":"Fulham","hs":1,"as":1,"tz":"GMT","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-01","time":"16:30","home":"Liverpool","away":"Arsenal","hs":0,"as":1,"tz":"GMT","sourceCETMinus1Time":"16:30","kickoffSource":"ESPN","homeYellow":4,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-02","time":"20:00","home":"Newcastle United","away":"Everton","hs":0,"as":1,"tz":"GMT","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":4,"awayYellow":2,"homeRed":1,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-06","time":"20:00","home":"Everton","away":"Coventry City","hs":3,"as":1,"tz":"GMT","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-07","time":"12:30","home":"Leeds United","away":"Tottenham Hotspur","hs":1,"as":0,"tz":"GMT","sourceCETMinus1Time":"12:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-07","time":"15:00","home":"Arsenal","away":"Hull City","hs":1,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-07","time":"15:00","home":"Fulham","away":"Newcastle United","hs":1,"as":1,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":5,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-07","time":"17:30","home":"Nottingham Forest","away":"Manchester City","hs":3,"as":1,"tz":"GMT","sourceCETMinus1Time":"17:30","kickoffSource":"ESPN","homeYellow":0,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-08","time":"14:00","home":"Brighton","away":"Brentford","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":4,"awayYellow":2,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-11-08","time":"14:00","home":"Crystal Palace","away":"Liverpool","hs":1,"as":3,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-08","time":"14:00","home":"Ipswich Town","away":"Bournemouth","hs":1,"as":2,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-08","time":"14:00","home":"Sunderland","away":"Chelsea","hs":1,"as":0,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":5,"awayYellow":4,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-08","time":"16:30","home":"Manchester United","away":"Aston Villa","hs":4,"as":4,"tz":"GMT","sourceCETMinus1Time":"16:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"12:30","home":"Manchester City","away":"Fulham","hs":1,"as":1,"tz":"GMT","sourceCETMinus1Time":"12:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"15:00","home":"Aston Villa","away":"Sunderland","hs":0,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"15:00","home":"Bournemouth","away":"Nottingham Forest","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"15:00","home":"Chelsea","away":"Leeds United","hs":1,"as":4,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"15:00","home":"Coventry City","away":"Crystal Palace","hs":3,"as":2,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":1,"awayYellow":2,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"15:00","home":"Tottenham Hotspur","away":"Ipswich Town","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"15:00","kickoffSource":"ESPN","homeYellow":4,"awayYellow":1,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-21","time":"17:30","home":"Newcastle United","away":"Arsenal","hs":2,"as":2,"tz":"GMT","sourceCETMinus1Time":"17:30","kickoffSource":"ESPN","homeYellow":3,"awayYellow":3,"homeRed":0,"awayRed":0,"cardTotalsAvailable":true},{"date":"2026-11-22","time":"14:00","home":"Hull City","away":"Brighton","hs":2,"as":0,"tz":"GMT","sourceCETMinus1Time":"14:00","kickoffSource":"ESPN","homeYellow":2,"awayYellow":4,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-11-22","time":"16:30","home":"Liverpool","away":"Manchester United","hs":4,"as":0,"tz":"GMT","sourceCETMinus1Time":"16:30","kickoffSource":"ESPN","homeYellow":1,"awayYellow":0,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true},{"date":"2026-11-23","time":"20:00","home":"Brentford","away":"Everton","hs":4,"as":0,"tz":"GMT","sourceCETMinus1Time":"20:00","kickoffSource":"ESPN","homeYellow":0,"awayYellow":1,"homeRed":0,"awayRed":1,"cardTotalsAvailable":true}],"cardEvents":{"2026-10-17|Everton|Chelsea":{"home":[["Harrison Armstrong","yellow","23'"],["James Tarkowski","yellow","34'"],["Christian Nørgaard","yellow","89'"]],"away":[["Pedro Neto","yellow","27'"],["Josh Acheampong","yellow","32'"],["Morgan Rogers","yellow","34'"],["Cole Palmer","yellow","65'"]],"complete":true},"2026-10-17|Brentford|Liverpool":{"home":[["Yehor Yarmoliuk","red","45'+8'"],["Igor Thiago","yellow","46'"],["Kevin Schade","yellow","60'"],["Vitaly Janelt","yellow","63'"],["Vitaly Janelt","red","90'+2'"]],"away":[["Bradley Barcola","yellow","31'"],["Jérémy Jacquet","yellow","49'"],["Alexis Mac Allister","yellow","53'"]],"complete":true},"2026-10-17|Fulham|Hull City":{"home":[["Josh King","yellow","27'"],["Sander Berge","yellow","84'"],["Ryan Sessegnon","red","90'+4'"]],"away":[["Lucas Herrington","yellow","22'"],["Regan Slater","yellow","27'"]],"complete":true},"2026-10-17|Manchester City|Ipswich Town":{"home":[["Josko Gvardiol","yellow","90'+7'"]],"away":[["Abdoul Ouattara","yellow","73'"],["Leif Davis","yellow","90'+12'"]],"complete":true},"2026-10-17|Newcastle United|Aston Villa":{"home":[["Joelinton","yellow","18'"],["Sven Botman","yellow","18'"],["Nico González","yellow","53'"],["Yoane Wissa","yellow","55'"],["William Osula","yellow","78'"],["Malick Thiaw","yellow","86'"]],"away":[["João Gomes","yellow","25'"],["Alysson","yellow","28'"]],"complete":true},"2026-10-18|Bournemouth|Sunderland":{"home":[["António Silva","yellow","26'"],["Lewis Cook","yellow","45'+6'"],["Ryan Christie","yellow","79'"]],"away":[["Kevin Danso","red","17'"],["Omar Alderete","yellow","40'"],["Chris Rigg","yellow","65'"]],"complete":true},"2026-10-18|Brighton|Crystal Palace":{"home":[["Pascal Gross","yellow","29'"],["Chema Andrés","yellow","64'"]],"away":[["Daichi Kamada","yellow","51'"]],"complete":true},"2026-10-18|Leeds United|Manchester United":{"home":[["Gabriel Gudmundsson","yellow","19'"],["Ethan Ampadu","yellow","90'+2'"]],"away":[["Bruno Fernandes","yellow","17'"],["Andrey Santos","yellow","90'+2'"]],"complete":true},"2026-10-18|Nottingham Forest|Arsenal":{"home":[["Neco Williams","yellow","17'"]],"away":[["Noni Madueke","yellow","53'"]],"complete":true},"2026-10-19|Tottenham Hotspur|Coventry City":{"home":[["Dominic Solanke","yellow","22'"]],"away":[["Caleb Yirenkyi","yellow","20'"],["Jay Da Silva","yellow","45'"],["Jack Rudoni","yellow","64'"]],"complete":true},"2026-10-23|Ipswich Town|Nottingham Forest":{"home":[["Issa Diop","yellow","51'"]],"away":[["Murillo","yellow","54'"]],"complete":true},"2026-10-24|Aston Villa|Manchester City":{"home":[["Johan Manzambi","yellow","54'"],["Matty Cash","yellow","55'"],["Brian Madjo","yellow","83'"],["Emiliano Buendía","yellow","90'+5'"]],"away":[["Marc Guéhi","yellow","32'"],["Rayan Cherki","yellow","38'"],["Elliot Anderson","yellow","74'"],["Ryan McAidoo","yellow","76'"]],"complete":true},"2026-10-24|Arsenal|Everton":{"home":[["Myles Lewis-Skelly","yellow","58'"],["Player name unavailable","yellow","64'"]],"away":[["Vitaliy Mykolenko","yellow","45'+2'"],["James Garner","yellow","66'"],["James Tarkowski","yellow","79'"],["Player name unavailable","yellow","79'"]],"complete":false},"2026-10-24|Coventry City|Fulham":{"home":[],"away":[["Shea Charles","yellow","36'"],["Antonee Robinson","yellow","82'"]],"complete":true},"2026-10-24|Chelsea|Tottenham Hotspur":{"home":[["Cole Palmer","yellow","71'"],["Pedro Neto","yellow","79'"],["Cole Palmer","red","80'"],["Morgan Rogers","yellow","90'+1'"]],"away":[["Conor Gallagher","yellow","67'"],["Micky van de Ven","yellow","71'"],["Mateus Fernandes","yellow","72'"],["Player name unavailable","yellow","72'"]],"complete":false},"2026-10-25|Crystal Palace|Newcastle United":{"home":[["Yéremy Pino","yellow","75'"],["Anan Khalaili","yellow","79'"],["Jaydee Canvot","yellow","90'+3'"]],"away":[["Nico González","yellow","36'"],["Fabian Schär","yellow","45'+1'"],["Lewis Hall","yellow","78'"]],"complete":true},"2026-10-25|Hull City|Brentford":{"home":[],"away":[["Aaron Hickey","yellow","23'"]],"complete":true},"2026-10-25|Liverpool|Brighton":{"home":[],"away":[["Olivier Boscagli","yellow","45'+3'"],["Costinha","yellow","73'"]],"complete":true},"2026-10-25|Manchester United|Bournemouth":{"home":[["Andrey Santos","yellow","22'"],["Ayden Heaven","yellow","37'"],["Youri Tielemans","yellow","40'"],["Harry Maguire","yellow","45'+3'"]],"away":[["Tyler Adams","yellow","27'"]],"complete":true},"2026-10-25|Sunderland|Leeds United":{"home":[["Reinildo Mandava","yellow","39'"]],"away":[["Ethan Ampadu","yellow","29'"],["Jayden Bogle","yellow","67'"]],"complete":true},"2026-10-31|Chelsea|Manchester United":{"home":[["Mike Penders","yellow","90'+3'"]],"away":[["Lisandro Martínez","yellow","59'"],["Lisandro Martínez","red","63'"],["Harry Maguire","yellow","65'"],["Kobbie Mainoo","yellow","70'"],["Bryan Mbeumo","yellow","81'"],["Joshua Zirkzee","yellow","86'"]],"complete":true},"2026-10-31|Bournemouth|Leeds United":{"home":[["Ryan Christie","yellow","45'+2'"],["Tyler Adams","yellow","74'"]],"away":[["Nico Elvedi","yellow","35'"],["Player name unavailable","yellow","35'"],["Ethan Ampadu","yellow","62'"]],"complete":false},"2026-10-31|Brentford|Nottingham Forest":{"home":[["Michael Kayode","yellow","68'"]],"away":[["Nikola Milenkovic","yellow","36'"],["Daniel Muñoz","yellow","64'"],["James McAtee","yellow","83'"]],"complete":true},"2026-10-31|Coventry City|Sunderland":{"home":[["Victor Torp","yellow","7'"],["Tatsuhiro Sakamoto","yellow","55'"]],"away":[["Omar Alderete","yellow","90'+4'"],["Omar Alderete","red","90'+9'"]],"complete":true},"2026-10-31|Hull City|Ipswich Town":{"home":[["Elliot Stroud","yellow","52'"],["Matt Crooks","yellow","60'"],["Semi Ajayi","yellow","88'"]],"away":[["Exequiel Palacios","yellow","28'"],["Julio Enciso","yellow","81'"],["Issa Diop","yellow","90'+2'"]],"complete":true},"2026-10-31|Manchester City|Brighton":{"home":[],"away":[["Chema Andrés","yellow","20'"],["Maxim De Cuyper","yellow","49'"],["Pascal Gross","yellow","81'"]],"complete":true},"2026-10-31|Tottenham Hotspur|Crystal Palace":{"home":[["Archie Gray","yellow","15'"]],"away":[["Jean-Philippe Mateta","red","13'"],["Óscar Mingueza","yellow","53'"]],"complete":true},"2026-10-31|Aston Villa|Fulham":{"home":[["Matty Cash","yellow","76'"]],"away":[["David Affengruber","yellow","30'"],["Calvin Bassey","yellow","45'+4'"],["Tom Cairney","yellow","77'"]],"complete":true},"2026-11-01|Liverpool|Arsenal":{"home":[["Bradley Barcola","yellow","45'+2'"],["Milos Kerkez","yellow","67'"],["Alexis Mac Allister","yellow","80'"],["Virgil van Dijk","yellow","90'+7'"]],"away":[["Noni Madueke","yellow","55'"],["Myles Lewis-Skelly","yellow","72'"],["Jurriën Timber","yellow","80'"],["David Raya","yellow","90'+3'"]],"complete":true},"2026-11-02|Newcastle United|Everton":{"home":[["Dan Burn","yellow","32'"],["Jacob Ramsey","yellow","90'+6'"],["Jacob Ramsey","red","90'+8'"],["Fabian Schär","yellow","90'+9'"]],"away":[["Tyrique George","yellow","52'"],["Player name unavailable","yellow","73'"],["Brennan Johnson","yellow","90'+9'"]],"complete":false},"2026-11-06|Everton|Coventry City":{"home":[["Jarrad Branthwaite","yellow","88'"]],"away":[["Caleb Yirenkyi","yellow","88'"]],"complete":true},"2026-11-07|Leeds United|Tottenham Hotspur":{"home":[["Sean Longstaff","yellow","22'"],["Noah Okafor","yellow","80'"]],"away":[["Micky van de Ven","yellow","15'"],["Pedro Porro","yellow","51'"],["Player name unavailable","yellow","51'"],["Sandro Tonali","yellow","88'"]],"complete":false},"2026-11-07|Arsenal|Hull City":{"home":[],"away":[["Lewie Coyle","yellow","34'"],["Lucas Gourna-Douath","yellow","48'"],["Player name unavailable","yellow","54'"],["Brooke Norton-Cuffy","yellow","61'"],["Elliot Stroud","yellow","75'"],["Nobel Mendy","yellow","87'"]],"complete":false},"2026-11-07|Fulham|Newcastle United":{"home":[],"away":[["Fabian Schär","yellow","90'"],["Amar Dedic","yellow","90'+2'"]],"complete":true},"2026-11-07|Nottingham Forest|Manchester City":{"home":[["James McAtee","yellow","64'"],["Dan Ndoye","yellow","69'"],["Luca Netz","yellow","90'+4'"],["Igor Jesus","yellow","90'+5'"]],"away":[],"complete":true},"2026-11-08|Brighton|Brentford":{"home":[["Chema Andrés","yellow","22'"],["Olivier Boscagli","yellow","27'"],["Mats Wieffer","yellow","51'"],["Lewis Dunk","yellow","61'"]],"away":[["Kristoffer Ajer","yellow","5'"],["Igor Thiago","red","23'"],["Kevin Schade","yellow","69'"]],"complete":true},"2026-11-08|Crystal Palace|Liverpool":{"home":[["Yéremy Pino","yellow","71'"],["Jefferson Lerma","yellow","82'"]],"away":[["Ronald Araujo","yellow","24'"],["Bradley Barcola","yellow","59'"],["Víctor Muñoz","yellow","82'"],["Alexis Mac Allister","yellow","83'"]],"complete":true},"2026-11-08|Ipswich Town|Bournemouth":{"home":[["Julio Enciso","yellow","43'"],["Zian Flemming","yellow","90'+9'"]],"away":[["Adam Smith","yellow","43'"],["Marcus Tavernier","yellow","43'"],["António Silva","yellow","90'+3'"]],"complete":true},"2026-11-08|Sunderland|Chelsea":{"home":[["Jules Ahoka","yellow","21'"],["Thomas Meunier","yellow","50'"],["Brian Brobbey","yellow","53'"],["Luke O'Nien","yellow","90'"],["Player name unavailable","yellow","90'+1'"],["Nilson Angulo","yellow","90'+4'"]],"away":[["Levi Colwill","yellow","35'"],["Pedro Neto","yellow","55'"],["Moisés Caicedo","yellow","76'"],["Wesley Fofana","yellow","90'+2'"]],"complete":false},"2026-11-08|Manchester United|Aston Villa":{"home":[["Ayden Heaven","yellow","57'"]],"away":[["Zion Suzuki","yellow","90'+7'"]],"complete":true},"2026-11-21|Manchester City|Fulham":{"home":[["Gianluigi Donnarumma","yellow","76'"]],"away":[["Alex Iwobi","yellow","7'"],["Calvin Bassey","yellow","22'"],["Shea Charles","yellow","44'"]],"complete":true},"2026-11-21|Bournemouth|Nottingham Forest":{"home":[["Alex Scott","yellow","87'"]],"away":[["Liam Delap","yellow","45'"],["Daniel Muñoz","yellow","57'"],["Murillo","yellow","90'+1'"]],"complete":true},"2026-11-21|Aston Villa|Sunderland":{"home":[["Leon Goretzka","yellow","54'"],["Ian Maatsen","yellow","66'"]],"away":[["Trai Hume","yellow","38'"],["Nilson Angulo","yellow","85'"]],"complete":true},"2026-11-21|Chelsea|Leeds United":{"home":[["Romeo Lavia","yellow","47'"]],"away":[["Gabriel Gudmundsson","yellow","38'"],["Jayden Bogle","yellow","68'"],["Sean Longstaff","yellow","83'"]],"complete":true},"2026-11-21|Coventry City|Crystal Palace":{"home":[["Player name unavailable","yellow","41'"],["Matt Grimes","yellow","61'"]],"away":[["Adam Wharton","yellow","36'"],["Yéremy Pino","yellow","75'"]],"complete":false},"2026-11-21|Tottenham Hotspur|Ipswich Town":{"home":[["James Maddison","yellow","41'"],["Luca Williams-Barnett","yellow","52'"],["Mohammed Kudus","yellow","79'"],["Mateus Fernandes","yellow","90'+5'"]],"away":[["Player name unavailable","yellow","42'"],["Issa Diop","yellow","83'"]],"complete":false},"2026-11-21|Newcastle United|Arsenal":{"home":[["Amar Dedic","yellow","23'"],["Harvey Barnes","yellow","58'"],["Dan Burn","yellow","81'"]],"away":[["Declan Rice","yellow","56'"],["Noni Madueke","yellow","81'"],["Viktor Gyökeres","yellow","90'+10'"]],"complete":true},"2026-11-22|Hull City|Brighton":{"home":[["Nobel Mendy","yellow","37'"],["Lucas Gourna-Douath","yellow","59'"]],"away":[["Luka Vuskovic","yellow","34'"],["Costinha","yellow","63'"],["Chema Andrés","yellow","81'"],["Costinha","red","89'"]],"complete":true},"2026-11-22|Liverpool|Manchester United":{"home":[["Bradley Barcola","yellow","62'"]],"away":[["Leny Yoro","red","8'"]],"complete":true},"2026-11-23|Brentford|Everton":{"home":[],"away":[["Vitaliy Mykolenko","yellow","24'"],["James Tarkowski","red","40'"]],"complete":true}},"cardEventsSource":"ESPN public match event records","standingsNote":"Standings are recomputed from completed league results. Recent match kickoff times prefer ESPN event timestamps localised to Europe/London; the CSV fallback uses the source fixed CET-1 convention.","cardEventsStatus":{"source":"ESPN","updatedAt":"2026-11-27T22:38:23.566Z","requestedDates":15,"successfulDates":15,"failedDates":[],"matchedFixtures":50,"requestedFixtures":50},"retrievedAt":"2026-11-27T22:38:23.567Z"};
+  const SNAPSHOT_UPDATED_AT = '2026-11-27T22:38:23.567Z';
+  let data = structuredClone(SNAPSHOT);
+  let scorers = [{"rank":1,"name":"Erling Haaland","shortName":"Haaland","club":"Man City","clubDisplay":"MCI","short":"MCI","badge":43,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t43.png","goals":9,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p223094.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/223094.png"},{"rank":2,"name":"Alexander Isak","shortName":"Isak","club":"Liverpool","clubDisplay":"LIV","short":"LIV","badge":14,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t14.png","goals":7,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p219168.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/219168.png"},{"rank":3,"name":"Francisco Evanilson de Lima Barbosa","shortName":"Evanilson","club":"Bournemouth","clubDisplay":"BOU","short":"BOU","badge":91,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t91.png","goals":6,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p444102.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/444102.png"},{"rank":3,"name":"Nicolas Jackson","shortName":"N.Jackson","club":"Aston Villa","clubDisplay":"AVL","short":"AVL","badge":7,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t7.png","goals":6,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p517052.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/517052.png"},{"rank":3,"name":"Thierno Barry","shortName":"Barry","club":"Everton","clubDisplay":"EVE","short":"EVE","badge":11,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t11.png","goals":6,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p586309.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/586309.png"},{"rank":6,"name":"João Pedro Junqueira de Jesus","shortName":"João Pedro","club":"Chelsea","clubDisplay":"CHE","short":"CHE","badge":8,"clubBadge":"https://resources.premierleague.com/premierleague/badges/70/t8.png","goals":5,"image":"https://resources.premierleague.com/premierleague/photos/players/250x250/p475168.png","imageFallback":"https://resources.premierleague.com/premierleague25/photos/players/110x140/475168.png"}];
+  let news = [];
+  let activeButton = null;
+  let activeClubButton = null;
+  let requestInProgress = false;
+  let dataStamp = SNAPSHOT_UPDATED_AT;
+  let newsStamp = SNAPSHOT_UPDATED_AT;
+
+  const tbody=document.getElementById('table-body');
+  const mobileStandings=document.getElementById('mobile-standings');
+  const mobileScorerList=document.getElementById('mobile-scorer-list');
+  const tip=document.getElementById('tooltip');
+  const clubTip=document.getElementById('club-tooltip');
+  const refreshButton=document.getElementById('refresh-button');
+  const refreshStrip=document.querySelector('.update-strip');
+  const statusText=document.getElementById('update-status-text');
+  const statusDot=document.getElementById('update-dot');
+  const lastUpdated=document.getElementById('last-updated');
+  const newsList=document.getElementById('news-list');
+
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const proxiedImageUrl=src=>{try{const u=new URL(String(src||''));const worker=new URL(WORKER_BASE);if(u.protocol!=='https:')return '';if(u.origin===worker.origin)return u.href;return `${WORKER_BASE}/api/image?url=${encodeURIComponent(u.href)}`;}catch(_){return '';}};
+  window.newsImageFallback=function(img){
+    const card=img.closest('.news-card');if(!card)return;
+    let candidates=[];
+    try{candidates=JSON.parse(img.dataset.fallbacks||'[]');}catch(_){candidates=[];}
+    if(!Array.isArray(candidates))candidates=[];
+    if(!candidates.length&&img.dataset.fallback)candidates=[{url:img.dataset.fallback,kind:img.dataset.fallbackKind||'Related image',credit:img.dataset.fallbackCredit||'Wikimedia Commons',license:img.dataset.fallbackLicense||'',sourceUrl:img.dataset.fallbackSourceUrl||''}];
+    const next=Number(img.dataset.fallbackIndex||0);
+    if(next<candidates.length){
+      const candidate=candidates[next]||{};img.dataset.fallbackIndex=String(next+1);
+      const nextUrl=candidate.url||candidate.image||'';
+      if(nextUrl){img.src=proxiedImageUrl(nextUrl);const pill=card.querySelector('.news-pill');if(pill)pill.textContent=candidate.kind||candidate.imageKind||'Related image';
+        const credit=card.querySelector('.news-image-credit');
+        if(credit){const who=candidate.credit||candidate.imageCredit||'Openly licensed image';const licence=candidate.license||candidate.imageLicense||'';credit.textContent=`Image credit: ${who}${licence?` · ${licence}`:''}`;credit.hidden=false;credit.style.display='';}
+        return;
+      }
+      img.dataset.fallbackIndex=String(next+1);window.newsImageFallback(img);return;
+    }
+    // Every photo in the chain failed (e.g. offline): show the built-in club graphic so
+    // the story still has a topic-related image rather than an empty box.
+    const link=img.parentElement;img.remove();
+    if(link&&!link.querySelector('.news-graphic'))link.insertAdjacentHTML('afterbegin',newsGraphicHtml(img.dataset.topicClub,img.dataset.topicBadge));
+    const pill=card.querySelector('.news-pill');if(pill)pill.textContent='Club graphic';
+    const credit=card.querySelector('.news-image-credit');if(credit)credit.style.display='none';
+  };
+  const CLUB_COLOURS={'Arsenal':'#DB0007','Aston Villa':'#670E36','Bournemouth':'#DA291C','Brentford':'#E30613','Brighton':'#0057B8','Chelsea':'#034694','Coventry City':'#3F9FD1','Crystal Palace':'#1B458F','Everton':'#003399','Fulham':'#2A2A2A','Hull City':'#E68A00','Ipswich Town':'#3A64A3','Leeds United':'#1D428A','Liverpool':'#C8102E','Manchester City':'#4C9BD6','Manchester United':'#DA291C','Newcastle United':'#241F20','Nottingham Forest':'#DD0000','Sunderland':'#EB172B','Tottenham Hotspur':'#132257'};
+  function newsGraphicHtml(club,badge){
+    const name=club&&CLUB_COLOURS[club]?club:'';
+    const crest=name&&Number(badge)?proxiedImageUrl(`https://resources.premierleague.com/premierleague/badges/70/t${Number(badge)}.png`):'https://logo.premierleague.com/img/lion-light.svg';
+    return `<span class="news-graphic" style="--club:${name?CLUB_COLOURS[name]:'#38003c'}"><img class="news-graphic-crest" src="${safe(crest)}" alt="" onerror="this.remove()"><span class="news-graphic-name">${safe(name||'Premier League')}</span></span>`;
+  }
+  const matchKey=m=>`${m.date}|${m.home}|${m.away}`;
+  const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});};
+  const fmtStamp=stamp=>{const d=new Date(stamp);if(Number.isNaN(d.getTime()))return 'Unknown';return d.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London',timeZoneName:'short'});};
+  const badgeUrl=team=>team.logo||(team.badge?`https://resources.premierleague.com/premierleague/badges/70/t${team.badge}.png`:'' );
+  const ALT_BADGES={MCI:50,ARS:42,BHA:51,BRE:55,EVE:45,CHE:49,LEE:63,HUL:64,LIV:40,IPS:57,NEW:34,CRY:52,MUN:33,COV:1340,NFO:65,AVL:66,SUN:746,BOU:35,TOT:47,FUL:36};
+  function imageTag(src,alt,cls,fallback=''){return `<img class="${cls}" src="${safe(src)}" alt="${safe(alt)}" loading="lazy"${fallback?` data-fallback="${safe(fallback)}"`:''} onerror="imageFallback(this)">`;}
+  window.scorerPhotoFallback=function(img){if(img.dataset.fallback&&!img.dataset.fallbackTried){img.dataset.fallbackTried='1';img.src=img.dataset.fallback;return;}img.style.display='none';const nxt=img.nextElementSibling;if(nxt)nxt.style.display='block';};
+  window.imageFallback=function(img){if(img.dataset.fallback&&!img.dataset.fallbackTried){img.dataset.fallbackTried='1';img.src=img.dataset.fallback;return;}img.style.display='none';const nxt=img.nextElementSibling;if(nxt)nxt.style.display='grid';};
+
+  function validateTable(payload){
+    const fail=message=>({ok:false,message});
+    if(!payload||payload.season!==SEASON||!Array.isArray(payload.teams)||!Array.isArray(payload.matches))return fail('Unexpected table data format.');
+    if(payload.teams.length!==20)return fail('The update did not contain all 20 clubs.');
+    const expectedClubs=new Set(SNAPSHOT.teams.map(team=>team.name));
+    if(payload.teams.some(team=>!expectedClubs.has(team?.name))||[...expectedClubs].some(name=>!payload.teams.some(team=>team?.name===name)))return fail('The update contains an unexpected or missing Premier League club.');
+    if(!payload.updatedAt||Number.isNaN(new Date(payload.updatedAt).getTime()))return fail('The table timestamp is invalid.');
+    const byName=new Map();
+    for(const t of payload.teams){
+      if(!t||typeof t.name!=='string'||!t.name.trim()||byName.has(t.name))return fail('Club names are missing or duplicated.');
+      const f=['mp','w','d','l','gf','ga','gd','pts'];
+      if(f.some(k=>!Number.isInteger(t[k]))||t.mp!==t.w+t.d+t.l||t.gd!==t.gf-t.ga||t.pts!==3*t.w+t.d)return fail(`Statistics failed validation for ${t.name||'a club'}.`);
+      byName.set(t.name,{mp:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,pts:0});
+    }
+    const seen=new Set();
+    for(const m of payload.matches){
+      if(!m||!/^(\d{4})-(\d{2})-(\d{2})$/.test(m.date)||!/^(\d{2}):(\d{2})$/.test(m.time)||!byName.has(m.home)||!byName.has(m.away)||m.home===m.away||!Number.isInteger(m.hs)||!Number.isInteger(m.as)||m.hs<0||m.as<0)return fail('A fixture has missing or invalid details.');
+      const k=matchKey(m);if(seen.has(k))return fail('The update contains a duplicate fixture.');seen.add(k);
+      for(const [n,gf,ga] of [[m.home,m.hs,m.as],[m.away,m.as,m.hs]]){const s=byName.get(n);s.mp++;s.gf+=gf;s.ga+=ga;if(gf>ga){s.w++;s.pts+=3;}else if(gf===ga){s.d++;s.pts++;}else s.l++;}
+    }
+    if(payload.matches.length<50)return fail('Too few completed fixtures were received.');
+    for(const t of payload.teams){const c=byName.get(t.name);c.gd=c.gf-c.ga;if(Object.keys(c).some(k=>c[k]!==t[k]))return fail(`Match results and table totals do not agree for ${t.name}.`);}
+    return {ok:true};
+  }
+  function validateScorers(payload){
+    const list=Array.isArray(payload)?payload:payload?.scorers;
+    if(!Array.isArray(list)||list.length<6)return false;
+    return list.slice(0,6).every(x=>x&&typeof x.name==='string'&&typeof x.club==='string'&&Number.isFinite(Number(x.goals))&&Number(x.goals)>=0);
+  }
+  function validateNews(payload){
+    const list=Array.isArray(payload)?payload:payload?.news;
+    if(!Array.isArray(list)||list.length<10)return false;
+    return list.slice(0,10).every(x=>x&&typeof x.title==='string'&&x.title.trim().length>0&&/^https:\/\//i.test(x.url||'')&&typeof x.publisher==='string'&&typeof x.summary==='string'&&(!(x.image||x.imageUrl)||/^https:\/\//i.test(x.image||x.imageUrl))&&(!x.imageKind||['Article image','Related image','Image unavailable'].includes(x.imageKind))&&(!x.imageFallback||/^https:\/\//i.test(x.imageFallback))&&(!x.imageFallbackKind||x.imageFallbackKind==='Related image'));
+  }
+  function safeRead(key,validator){try{const v=JSON.parse(localStorage.getItem(key)||'null');return v&&validator(v)?v:null;}catch(_){return null;}}
+  function safeSave(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(_){}}
+  function setStatus(message,kind='warning',loading=false){statusText.textContent=message;statusDot.className=`update-dot ${kind}`;refreshStrip.classList.toggle('is-loading',loading);refreshButton.disabled=loading;refreshButton.textContent=loading?'Updating…':'↻ Update now';}
+
+  function formFor(teamName){return data.matches.filter(m=>m.home===teamName||m.away===teamName).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(-5).map(m=>{const home=m.home===teamName;const gf=home?m.hs:m.as,ga=home?m.as:m.hs;return {...m,goalsFor:gf,goalsAgainst:ga,result:gf>ga?'W':gf===ga?'D':'L'};});}
+  function outcomeHtml(r){return r==='W'?'<span class="status">✓</span>':r==='D'?'<span class="status">−</span>':'<span class="status">×</span>';}
+  function cardTeamHtml(teamName,entries,complete){
+    const rows=(entries||[]).map(entry=>{
+      const player=Array.isArray(entry)?entry[0]:entry.player;
+      const type=Array.isArray(entry)?entry[1]:entry.type;
+      const minute=Array.isArray(entry)?entry[2]:entry.minute;
+      const cardType=String(type||'').toLowerCase()==='red'?'red':'yellow';
+      return `<li><span class="card-icon ${cardType}" aria-label="${cardType} card" title="${cardType} card"></span><span class="tip-player">${safe(player||'Player unavailable')}</span><span class="tip-minute">${safe(minute||'')}</span></li>`;
+    }).join('');
+    const empty=complete?'<div class="tip-note">No cards recorded</div>':'<div class="tip-unavailable">Individual player and minute details unavailable.</div>';
+    return `<section class="tip-card-team"><div class="tip-card-team-title">${safe(teamName)}</div>${rows?`<ul class="tip-card-list">${rows}</ul>`:empty}</section>`;
+  }
+  function cardCount(teamName,yellow,red){
+    const hasYellow=yellow!==null&&yellow!==undefined&&yellow!==''&&Number.isFinite(Number(yellow)),hasRed=red!==null&&red!==undefined&&red!==''&&Number.isFinite(Number(red));
+    if(!hasYellow&&!hasRed)return '';
+    return `<div class="tip-count-row"><strong>${safe(teamName)}</strong><span><i class="card-icon yellow"></i> ${hasYellow?Number(yellow):'—'}</span><span><i class="card-icon red"></i> ${hasRed?Number(red):'—'}</span></div>`;
+  }
+  function cardTotalsHtml(match){
+    if(!match.cardTotalsAvailable)return '';
+    return `<div class="tip-counts"><div class="tip-counts-label">Match card totals</div>${cardCount(match.home,match.homeYellow,match.homeRed)}${cardCount(match.away,match.awayYellow,match.awayRed)}</div>`;
+  }
+  function showTip(button,match){
+    if(!match)return;activeButton=button;
+    const ev=(data.cardEvents||{})[matchKey(match)];
+    const complete=!!(ev&&ev.complete===true);
+    const homeEntries=ev&&Array.isArray(ev.home)?ev.home:[];
+    const awayEntries=ev&&Array.isArray(ev.away)?ev.away:[];
+    const cards=`<div class="tip-card-heading">Cards</div><div class="tip-card-teams">${cardTeamHtml(match.home,homeEntries,complete)}<div class="tip-card-divider"></div>${cardTeamHtml(match.away,awayEntries,complete)}</div>${complete?'':'<div class="tip-note incomplete">Player-by-player records can be incomplete for some matches.</div>'}${cardTotalsHtml(match)}`;
+    tip.innerHTML=`<div class="tip-date">${safe(fmtDate(match.date))} · ${safe(match.time)} ${safe(match.tz||'UK local time')}</div><div class="tip-teams"><div class="tip-team">${safe(match.home)}</div><div class="tip-score">${match.hs}–${match.as}</div><div class="tip-team away">${safe(match.away)}</div></div><div class="tip-divider"></div>${cards}`;
+    placePopup(button,tip,348);
+  }
+  function placePopup(element,popup,width){const r=element.getBoundingClientRect();const w=Math.min(width,window.innerWidth-20);popup.style.width=`${w}px`;popup.classList.add('visible');const h=Math.min(popup.scrollHeight,window.innerHeight-20);let left=r.left+r.width/2-w/2;left=Math.max(10,Math.min(left,window.innerWidth-w-10));let top=r.top-h-9;if(top<10)top=Math.min(window.innerHeight-h-10,r.bottom+9);popup.style.left=`${left}px`;popup.style.top=`${Math.max(10,top)}px`; }
+  function hideTip(){tip.classList.remove('visible');activeButton=null;}
+  function showClubTip(button,team){activeClubButton=button;const img=clubTip.querySelector('img');img.src=badgeUrl(team)||'';img.alt=`${team.name} crest`;clubTip.querySelector('span').textContent=team.name;placePopup(button,clubTip,210);}
+  function hideClubTip(){clubTip.classList.remove('visible');activeClubButton=null;}
+
+  function scorerItem(s){const initials=String(s.name||'').split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase();const photo=s.image||s.photo||'';const clubBadge=s.clubBadge|| (s.badge?`https://resources.premierleague.com/premierleague/badges/70/t${s.badge}.png`:s.clubCode?`https://resources.premierleague.com/premierleague/badges/70/t${s.clubCode}.png`: '');const photoSrc=photo?proxiedImageUrl(photo):'';const badgeSrc=clubBadge?proxiedImageUrl(clubBadge):'';return `<div class="scorer"><span class="scorer-rank">${safe(s.rank??'')}</span><span class="scorer-photo-wrap">${photo?`<img class="scorer-photo" src="${safe(photoSrc)}" alt="${safe(s.name)}" loading="lazy"${s.imageFallback?` data-fallback="${safe(proxiedImageUrl(s.imageFallback))}"`:''} onerror="scorerPhotoFallback(this)">`:''}<span class="scorer-initials" style="${photo?'display:none':''}">${safe(initials)}</span></span><span class="scorer-info"><span class="scorer-name">${safe(s.name)}</span><span class="scorer-club">${clubBadge?`<img src="${safe(badgeSrc)}" alt="" loading="lazy" onerror="this.style.display='none'">`:''}<span>${safe(s.clubDisplay||s.club)}</span></span></span><span class="scorer-goals">${Number(s.goals)}</span></div>`;}
+
+  function renderTable(){
+    tbody.innerHTML='';
+    mobileStandings.innerHTML='';
+    const sorted=[...data.teams].sort((a,b)=>(b.pts-a.pts)||(b.gd-a.gd)||(b.gf-a.gf)||a.name.localeCompare(b.name));
+    const latestDate=data.matches.map(m=>m.date).sort().slice(-1)[0];
+    document.title='Premier League';
+    document.getElementById('league-table').setAttribute('aria-label',`Premier League ${data.season||SEASON} standings`);
+    document.getElementById('snapshot-note').textContent=`Standings/results through ${latestDate?fmtDate(latestDate):'date unavailable'}`;
+    dataStamp=data.retrievedAt||data.updatedAt||dataStamp;
+    lastUpdated.textContent=`Last updated: ${fmtStamp(dataStamp)}`;
+
+    const scorerMarkup=scorers.slice(0,6).map(scorerItem).join('');
+    const scorerColumn=`<td class="scorers-cell" rowspan="${sorted.length}"><div class="scorers-list">${scorerMarkup}</div></td>`;
+    mobileScorerList.innerHTML=scorerMarkup;
+
+    sorted.forEach((team,index)=>{
+      const form=formFor(team.name);
+      const teamIndex=data.teams.findIndex(t=>t.name===team.name);
+      const sign=team.gd>0?`+${team.gd}`:String(team.gd);
+      const bUrl=badgeUrl(team);
+      const alt=ALT_BADGES[team.short]?`https://media.api-sports.io/football/teams/${ALT_BADGES[team.short]}.png`:'';
+      const fallback=`<span class="badge-fallback">${safe(team.short||'FC')}</span>`;
+      // If the preferred Premier League badge URL is missing, still try the
+      // secondary badge provider before falling back to club initials.
+      const primaryBadge=bUrl||alt;
+      const secondaryBadge=(bUrl&&alt)?alt:'';
+      const crest=primaryBadge?`${imageTag(proxiedImageUrl(primaryBadge),`${team.name} crest`,'badge',secondaryBadge?proxiedImageUrl(secondaryBadge):'')}${fallback}`:fallback.replace('<span class="badge-fallback">','<span class="badge-fallback" style="display:grid">');
+      const formBtns=form.map(m=>{
+        const cls=m.result==='W'?'win':m.result==='D'?'draw':'loss';
+        const label=`${team.display||team.name}: ${m.result==='W'?'Win':m.result==='D'?'Draw':'Loss'} — ${m.home} ${m.hs}-${m.as} ${m.away}, ${fmtDate(m.date)} at ${m.time} ${m.tz||'UK time'}`;
+        const gameIndex=data.matches.findIndex(g=>matchKey(g)===matchKey(m));
+        return `<button type="button" class="result ${cls}" aria-label="${safe(label)}" data-game="${gameIndex}">${outcomeHtml(m.result)}</button>`;
+      }).join('');
+      const rem=Math.max(0,38-Number(team.mp||0));
+      const crestButton=`<span class="badge-wrap"><button class="crest-trigger" type="button" aria-label="Show ${safe(team.name)} club crest and name" data-team-index="${teamIndex}">${crest}</button></span>`;
+
+      const tr=document.createElement('tr');
+      if(index<4){tr.classList.add('top-four');tr.style.setProperty('--rank-color',index===3?'#ed8b26':'#4587f3');}
+      if(index>=17)tr.classList.add('relegation');
+      tr.innerHTML=`<td class="position">${index+1}</td><td class="club-cell"><div class="club">${crestButton}<span class="club-name">${safe(team.display||team.name)}</span></div></td><td>${team.mp}</td><td>${team.w}</td><td>${team.d}</td><td>${team.l}</td><td>${team.gf}</td><td>${team.ga}</td><td>${sign}</td><td class="points">${team.pts}</td><td class="remaining-cell">${rem}</td><td class="form-cell"><div class="form-list">${formBtns}</div></td>${index===0?scorerColumn:''}`;
+      tbody.appendChild(tr);
+
+      const card=document.createElement('article');
+      card.className=`club-card${index<4?' top-four':''}${index>=17?' relegation':''}`;
+      card.innerHTML=`
+        <div class="club-card-head">
+          <span class="mobile-rank">${index+1}</span>
+          <div class="club mobile-club">${crestButton}<span class="club-name">${safe(team.name)}</span></div>
+          <span class="mobile-points"><span>PTS</span><strong>${team.pts}</strong></span>
+        </div>
+        <div class="club-card-stats" aria-label="${safe(team.name)} season statistics">
+          ${[['MP',team.mp],['W',team.w],['D',team.d],['L',team.l],['GF',team.gf],['GA',team.ga],['GD',sign],['LEFT',rem]].map(([label,value])=>`<div class="mobile-stat"><span class="mobile-stat-label">${label}</span><strong class="mobile-stat-value">${value}</strong></div>`).join('')}
+        </div>
+        <div class="mobile-form-row"><span class="mobile-form-label">Last 5</span><div class="form-list">${formBtns}</div></div>`;
+      mobileStandings.appendChild(card);
+    });
+
+    // Bind the same interactive match and crest details to desktop and mobile layouts.
+    document.querySelectorAll('#table-body .result, #mobile-standings .result').forEach(button=>{
+      const m=data.matches[Number(button.dataset.game)];
+      button.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover)').matches)showTip(button,m);});
+      button.addEventListener('mouseleave',()=>{if(matchMedia('(hover:hover)').matches&&document.activeElement!==button)hideTip();});
+      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))showTip(button,m);});
+      button.addEventListener('blur',hideTip);
+      button.addEventListener('click',()=>{
+        if(!matchMedia('(hover:hover) and (pointer:fine)').matches&&activeButton===button&&tip.classList.contains('visible'))hideTip();
+        else showTip(button,m);
+      });
+    });
+    document.querySelectorAll('#table-body .crest-trigger, #mobile-standings .crest-trigger').forEach(button=>{
+      const t=data.teams[Number(button.dataset.teamIndex)];
+      button.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover)').matches)showClubTip(button,t);});
+      button.addEventListener('mouseleave',()=>{if(matchMedia('(hover:hover)').matches)hideClubTip();});
+      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))showClubTip(button,t);});
+      button.addEventListener('blur',hideClubTip);
+      button.addEventListener('click',()=>{
+        if(!matchMedia('(hover:hover) and (pointer:fine)').matches&&clubTip.classList.contains('visible')&&activeClubButton===button)hideClubTip();
+        else showClubTip(button,t);
+      });
+    });
+    hideTip();
+    hideClubTip();
+  }
+
+  function renderNews(){
+    newsList.innerHTML='';
+    if(!news.length){newsList.innerHTML='<p class="news-ranking-note">News appears after the first successful update.</p>';return;}
+    news.slice(0,10).forEach((item,index)=>{
+      const img=item.image||item.imageUrl||'';
+      const kind=img?(item.imageKind|| (item.imageType==='related'?'Related image':'Article image')):'Club graphic';
+      const fallbackCandidates=Array.isArray(item.imageFallbacks)?item.imageFallbacks:(item.imageFallback?[{url:item.imageFallback,kind:item.imageFallbackKind||'Related image',credit:item.imageFallbackCredit||'Wikimedia Commons',license:item.imageFallbackLicense||''}]:[]);
+      const imageMarkup=img?`<img class="news-image" src="${safe(proxiedImageUrl(img))}" alt="${safe(item.title)}" loading="lazy" data-fallbacks="${safe(JSON.stringify(fallbackCandidates))}" data-fallback-index="0" data-topic-club="${safe(item.topicClub||'')}" data-topic-badge="${safe(item.topicBadge||'')}" onerror="newsImageFallback(this)">`:newsGraphicHtml(item.topicClub,item.topicBadge);
+      const sourceCredit=img?`<div class="news-image-credit"${(item.imageCredit||item.imageLicense)?'':' style="display:none"'}>Image credit: ${safe(item.imageCredit||item.publisher)}${item.imageLicense?` · ${safe(item.imageLicense)}`:''}</div>`:'';
+      const summaryText=String(item.summary||'');
+      const summaryParts=summaryText.split(/\n\s*\n/).map(part=>part.trim()).filter(Boolean);
+      const displaySummary=summaryParts.length>=2?summaryText:`${summaryParts[0]||'A fuller article summary is not available in the saved snapshot.'}\n\nThis is a saved preview rather than a full-article summary. Refresh the dashboard to retrieve a fuller report, or open the publisher’s article for the complete story.`;
+      const coverage=item.summaryCoverage||(summaryParts.length>=2?'Available article summary':'Saved preview only');
+      const card=document.createElement('article');card.className='news-card';
+      card.innerHTML=`<a class="news-image-link" href="${safe(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${safe(item.title)}">${imageMarkup}<span class="news-rank">${index+1}</span></a><div class="news-title-row"><a class="news-title" href="${safe(item.url)}" target="_blank" rel="noopener noreferrer" data-summary="${safe(displaySummary)}">${safe(item.title)}</a><button type="button" class="news-info-button" aria-label="Show summary for ${safe(item.title)}" title="Show story summary">i</button></div><div class="news-meta"><span class="news-source">${safe(item.publisher)}</span><span class="news-pill">${safe(kind)}</span>${item.published?`<span class="news-age">${safe(item.published)}</span>`:''}</div>${sourceCredit}<div class="news-summary"><div>${safe(displaySummary)}</div><div class="news-summary-coverage">Coverage: ${safe(coverage)}</div></div>`;
+      newsList.appendChild(card);
+    });
+    newsList.querySelectorAll('.news-info-button').forEach(b=>b.addEventListener('click',()=>b.closest('.news-card').classList.toggle('summary-open')));
+    newsList.querySelectorAll('.news-card').forEach(card=>{card.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover)').matches)card.classList.add('summary-open');});card.addEventListener('mouseleave',()=>{if(matchMedia('(hover:hover)').matches)card.classList.remove('summary-open');});});
+    newsList.querySelectorAll('.news-title').forEach(a=>{const card=a.closest('.news-card');a.addEventListener('focus',()=>card.classList.add('summary-open'));a.addEventListener('blur',()=>card.classList.remove('summary-open'));});
+  }
+
+  async function fetchJson(url,timeoutMs=20000){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const join=url.includes('?')?'&':'?';const freshUrl=`${url}${join}_refresh=${Date.now()}`;const r=await fetch(freshUrl,{method:'GET',mode:'cors',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);const payload=await r.json();return payload;}finally{clearTimeout(timeout);}}
+  let lastRefreshAttempt=0;
+  async function refreshAll(manual=false){
+    if(requestInProgress)return;
+    requestInProgress=true;lastRefreshAttempt=Date.now();
+    setStatus(manual?'Refreshing all dashboard data…':'Retrieving the latest league table, goal scorers and news…','warning',true);
+    let tableOk=false,scorersOk=false,newsOk=false;
+    const failed=[];
+    try{
+      const results=await Promise.allSettled([
+        fetchJson(DATA_ENDPOINT,25000),
+        fetchJson(SCORERS_ENDPOINT,20000),
+        fetchJson(NEWS_ENDPOINT,30000)
+      ]);
+      const tableResult=results[0];
+      if(tableResult.status==='fulfilled'){
+        const p=tableResult.value;const v=validateTable(p);
+        if(v.ok){data={...p,cardEvents:{...(p.cardEvents||{})}};dataStamp=p.retrievedAt||p.updatedAt;data.retrievedAt=dataStamp;safeSave(CACHE_KEYS.table,data);tableOk=true;}
+        else failed.push('league table validation failed');
+      }else failed.push('league table unavailable');
+      const scorerResult=results[1];
+      if(scorerResult.status==='fulfilled'&&validateScorers(scorerResult.value)){
+        const p=scorerResult.value;scorers=(p.scorers||p).slice(0,6);safeSave(CACHE_KEYS.scorers,p);scorersOk=true;
+      }else failed.push('goal-scorer data unavailable');
+      const newsResult=results[2];
+      if(newsResult.status==='fulfilled'&&validateNews(newsResult.value)){
+        const p=newsResult.value;news=(p.news||p).slice(0,10);newsStamp=p.retrievedAt||p.updatedAt||new Date().toISOString();safeSave(CACHE_KEYS.news,p);newsOk=true;
+      }else failed.push('news feed unavailable');
+
+      if(!tableOk){const c=safeRead(CACHE_KEYS.table,validateTable);if(c&&new Date(c.updatedAt)>new Date(data.updatedAt)){data=c;dataStamp=c.updatedAt;}}
+      if(!scorersOk){const c=safeRead(CACHE_KEYS.scorers,validateScorers);if(c)scorers=(c.scorers||c).slice(0,6);}
+      if(!newsOk){const c=safeRead(CACHE_KEYS.news,validateNews);if(c){news=(c.news||c).slice(0,10);newsStamp=c.updatedAt||newsStamp;}}
+
+      renderTable();renderNews();
+      const stamp=tableOk?(data.retrievedAt||data.updatedAt||dataStamp):(data.retrievedAt||data.updatedAt||SNAPSHOT_UPDATED_AT);
+      lastUpdated.textContent=`Last updated: ${fmtStamp(stamp)}`;
+      document.getElementById('news-stamp').textContent=`News snapshot: ${fmtStamp(newsStamp)}`;
+      if(tableOk&&scorersOk&&newsOk)setStatus('Standings, scorers and news updated successfully.','success',false);
+      else if(tableOk||scorersOk||newsOk)setStatus(`Updated ${[tableOk?'table':'',scorersOk?'scorers':'',newsOk?'news':''].filter(Boolean).join(', ')}; other panels are showing the last saved snapshot.`,'warning',false);
+      else setStatus(`Live refresh unavailable · showing the last validated saved information${failed.length?` (${failed.join('; ')})`:''}.`,'error',false);
+    }catch(error){
+      renderTable();renderNews();
+      setStatus('Refresh did not complete · showing the last saved information.','error',false);
+    }finally{
+      requestInProgress=false;refreshButton.disabled=false;refreshButton.textContent='↻ Update now';
+    }
+  }
+
+  // Restore last validated data first, then automatically request fresh data on opening.
+  const cachedTable=safeRead(CACHE_KEYS.table,validateTable);if(cachedTable&&new Date(cachedTable.updatedAt)>new Date(data.updatedAt)){data={...cachedTable,cardEvents:{...(cachedTable.cardEvents||{})}};dataStamp=cachedTable.updatedAt;}
+  const cachedScorers=safeRead(CACHE_KEYS.scorers,validateScorers);if(cachedScorers)scorers=(cachedScorers.scorers||cachedScorers).slice(0,6);
+  const cachedNews=safeRead(CACHE_KEYS.news,validateNews);if(cachedNews)news=(cachedNews.news||cachedNews).slice(0,10);
+  renderTable();renderNews();document.getElementById('news-stamp').textContent=`News snapshot: ${fmtStamp(newsStamp)}`;refreshAll(false);
+  refreshButton.addEventListener('click',()=>refreshAll(true));
+  document.addEventListener('click',e=>{if(!e.target.closest('.result')&&!e.target.closest('#tooltip'))hideTip();if(!e.target.closest('.crest-trigger')&&!e.target.closest('#club-tooltip'))hideClubTip();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();hideClubTip();document.querySelectorAll('.news-card.summary-open').forEach(c=>c.classList.remove('summary-open'));}});
+  window.addEventListener('resize',()=>{if(activeButton&&tip.classList.contains('visible'))showTip(activeButton,data.matches[Number(activeButton.dataset.game)]);if(activeClubButton&&clubTip.classList.contains('visible')){const t=data.teams[Number(activeClubButton.dataset.teamIndex)];if(t)showClubTip(activeClubButton,t);}});
+  window.addEventListener('online',()=>refreshAll(false));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastRefreshAttempt>5*60*1000)refreshAll(false);});
+  window.setInterval(()=>refreshAll(false),30*60*1000);
+})();
+</script>
+</body>
+</html>
