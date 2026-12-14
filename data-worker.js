@@ -1,5 +1,5 @@
 /**
- * Premier League data Worker v4.0
+ * Premier League data Worker v4.1
  *
  * Endpoints:
  *   GET /health        Worker health/version
@@ -8,6 +8,7 @@
  *   GET /api/news      Ten ranked Premier League news stories, plus more stories for club filters
  *   GET /api/fixtures  Upcoming Premier League fixtures
  *   GET /api/live      Today's matches with live scores
+ *   GET /api/cups      Champions League, Europa League or FA Cup (?c=ucl, uel or fac)
  *   GET /api/sources   Quick check of every data source (main and backup)
  *
  * No API key is required. The worker is read-only and returns public football data.
@@ -19,11 +20,12 @@
  *   Top scorers:   Fantasy Premier League -> ESPN league statistics
  *   Fixtures:      Fantasy Premier League -> ESPN scoreboard (next two weeks)
  *   Club crests:   FPL club codes -> built-in club codes
+ * Champions League, Europa League and FA Cup information comes from ESPN only.
  * News comes from ESPN, BBC Sport and The Guardian. These public feeds are external
  * dependencies and can change without notice; the page keeps a validated snapshot.
  */
 
-const VERSION = "4.0.0";
+const VERSION = "4.1.0";
 // The season is worked out on each request (see seasonContext), so a new season needs no edits.
 // 2026/27 is the season this version was written in; its built-in club list is only a backup.
 const BUILT_IN_SEASON = "2026-27";
@@ -1361,6 +1363,204 @@ async function getLive() {
   return {updatedAt:new Date().toISOString(),date:today,source:"ESPN scoreboard",live:matches.some(match=>match.state==="in"),matches};
 }
 
+// --- Champions League, Europa League and FA Cup ----------------------------------------------
+// One competition per request (/api/cups?c=ucl|uel|fac) to keep each request small. ESPN is the
+// only free source that covers all three; if it is down, the page keeps its last saved copy.
+const CUPS = {
+  ucl:{name:"Champions League",slug:"uefa.champions",table:true,matchdays:8},
+  uel:{name:"Europa League",slug:"uefa.europa",table:true,matchdays:8},
+  fac:{name:"FA Cup",slug:"eng.fa",table:false}
+};
+// League phase places: 1-8 go straight to the round of 16, 9-24 play off, 25-36 are out.
+const CUP_ZONES = [[8,"r16","Round of 16"],[24,"playoff","Knockout play-offs"],[Infinity,"out","Out"]];
+const CUP_STAGE_NAMES = {
+  "league phase":["League phase","League"],"knockout round playoffs":["Knockout play-offs","Play-offs"],
+  "knockout playoffs":["Knockout play-offs","Play-offs"],"rd of 16":["Round of 16","Last 16"],"round of 16":["Round of 16","Last 16"],
+  "quarterfinals":["Quarter-finals","QF"],"semifinals":["Semi-finals","SF"],"final":["Final","Final"],
+  "first round":["First round","R1"],"second round":["Second round","R2"],"third round":["Third round","R3"],
+  "fourth round":["Fourth round","R4"],"fifth round":["Fifth round","R5"],"sixth round":["Quarter-finals","QF"]
+};
+function cupStageNames(label) {
+  const key=String(label||"").toLowerCase().replace(/[-_]/g," ").replace(/\s+/g," ").trim();
+  if(CUP_STAGE_NAMES[key])return CUP_STAGE_NAMES[key];
+  const text=key?key[0].toUpperCase()+key.slice(1):"Matches";
+  return [text,text];
+}
+// ESPN gives stage dates as "Sep 8-Jan 27"; shown here as "8 Sep – 27 Jan".
+function ukDateRange(detail) {
+  const match=/^([A-Z][a-z]{2}) (\d{1,2})(?:-(?:([A-Z][a-z]{2}) )?(\d{1,2}))?$/.exec(String(detail||"").trim());
+  if(!match)return String(detail||"");
+  const [,m1,d1,m2,d2]=match;
+  if(!d2)return `${d1} ${m1}`;
+  return !m2||m2===m1?`${d1}–${d2} ${m1}`:`${d1} ${m1} – ${d2} ${m2}`;
+}
+function addMonths(isoDate,months) {
+  const date=new Date(`${isoDate.slice(0,7)}-15T12:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth()+months);
+  return date.toISOString().slice(0,7).replace("-","");
+}
+function espnImage(href,size) {
+  const path=String(href||"").match(/\/i\/[a-z]+logos\/soccer\/[\w-]+\/\d+\.png/i)?.[0];
+  if(path)return `https://a.espncdn.com/combiner/i?img=${path}&w=${size}&h=${size}`;
+  return href?absoluteHttpUrl(href,"https://a.espncdn.com/"):"";
+}
+function cupTeam(team) {
+  const raw=String(team?.displayName||team?.name||"").trim();
+  const name=canonicalClub(raw)||raw||"Unknown";
+  const known=KNOWN_CLUBS.find(club=>club.name===name);
+  const logo=known?.badge?`https://resources.premierleague.com/premierleague/badges/70/t${known.badge}.png`:espnImage(team?.logo||team?.logos?.[0]?.href,48);
+  return {name,short:known?.display||team?.shortDisplayName||raw,abbr:known?.short||team?.abbreviation||"",logo};
+}
+function cupStageFinder(payload) {
+  const entries=payload?.leagues?.[0]?.calendar?.[0]?.entries||[];
+  return (kickoffAt,slug)=>{
+    const time=Date.parse(kickoffAt);
+    const entry=entries.find(item=>time>=Date.parse(item.startDate)&&time<Date.parse(item.endDate));
+    return cupStageNames(entry?.label||slug);
+  };
+}
+function cupMatch(event,stageOf) {
+  const competition=event?.competitions?.[0];
+  const kickoffAt=competition?.date||event?.date;
+  const homeSide=competition?.competitors?.find(item=>item.homeAway==="home");
+  const awaySide=competition?.competitors?.find(item=>item.homeAway==="away");
+  if(!homeSide||!awaySide||!Number.isFinite(new Date(kickoffAt).getTime()))return null;
+  const type=competition.status?.type||event.status?.type||{};
+  const off=/POSTPONED|CANCEL|ABANDON|SUSPEND|DELAYED/i.test(type.name||"");
+  const state=off?"off":type.state==="in"?"in":type.state==="post"?"post":"pre";
+  const played=state==="in"||state==="post";
+  const home=cupTeam(homeSide.team),away=cupTeam(awaySide.team);
+  const [stage,stageShort]=stageOf(kickoffAt,event.season?.slug);
+  const details=played?extractCardEvents(competition,null):null;
+  const series=competition.series?.competitors||[];
+  const aggregate=side=>side.aggregateScore??series.find(item=>String(item.id)===String(side.id))?.aggregateScore??null;
+  const note=(competition.notes||[]).map(item=>item.headline||item.text||"").find(Boolean)||"";
+  const year=Number(event.season?.year);
+  return {...fixtureItem(kickoffAt,home.name,away.name),id:String(event.id||""),stage,stageShort,
+    season:Number.isInteger(year)?`${year}-${String(year+1).slice(-2)}`:"",
+    leg:Number(competition.leg?.value)||null,state,detail:off?(type.description||"Postponed"):(type.shortDetail||""),clock:competition.status?.displayClock||"",
+    homeTeam:home,awayTeam:away,hs:played?Number(homeSide.score)||0:null,as:played?Number(awaySide.score)||0:null,
+    homePens:homeSide.shootoutScore??null,awayPens:awaySide.shootoutScore??null,
+    homeAgg:aggregate(homeSide),awayAgg:aggregate(awaySide),
+    winner:homeSide.advance===true||homeSide.winner===true?"home":awaySide.advance===true||awaySide.winner===true?"away":null,
+    note:note.replace(/^(1st|2nd) Leg( - )?/i,"").trim(),
+    goals:details?.goals||null,cards:details?{home:details.home,away:details.away}:null};
+}
+function cupTable(payload) {
+  const standings=payload?.children?.[0]?.standings||payload?.standings;
+  const entries=Array.isArray(standings?.entries)?standings.entries:[];
+  if(!entries.length)return null;
+  const rows=entries.map(entry=>{
+    const stat=name=>{const item=(entry.stats||[]).find(s=>s.name===name);const value=Number(item?.value??item?.displayValue);return Number.isFinite(value)?value:0;};
+    return {rank:stat("rank"),...cupTeam(entry.team),p:stat("gamesPlayed"),w:stat("wins"),d:stat("ties"),l:stat("losses"),
+      gf:stat("pointsFor"),ga:stat("pointsAgainst"),gd:stat("pointDifferential"),pts:stat("points")};
+  }).sort((a,b)=>a.rank-b.rank);
+  rows.forEach((row,index)=>{
+    if(!row.rank)row.rank=index+1;
+    const zone=rows.length===36?CUP_ZONES.find(([last])=>row.rank<=last):null;
+    row.zone=zone?zone[1]:"";
+  });
+  return {season:String(standings.seasonDisplayName||"").match(/\d{4}-\d{2}/)?.[0]||"",rows,played:Math.max(0,...rows.map(row=>row.p))};
+}
+// The run of matches next to each other in time (a matchday or round): gaps of up to two days.
+function cupBlock(list,fromEnd) {
+  const ordered=fromEnd?[...list].reverse():[...list];
+  if(!ordered.length)return [];
+  const out=[ordered[0]];
+  for(const match of ordered.slice(1)){
+    const previous=out[out.length-1];
+    if(match.stage!==ordered[0].stage||Math.abs(Date.parse(match.date)-Date.parse(previous.date))>2*86400000)break;
+    out.push(match);
+  }
+  return fromEnd?out.reverse():out;
+}
+function cupBlockLabel(matches,table,upcoming) {
+  if(!matches.length)return "";
+  const first=matches[0];
+  if(first.stage==="League phase"&&table){
+    const played=matches.flatMap(match=>[match.home,match.away]).map(name=>table.rows.find(row=>row.name===name)?.p).filter(Number.isFinite);
+    if(played.length){
+      const number=upcoming?Math.min(...played)+1:Math.max(...played);
+      if(number>=1)return `Matchday ${number}`;
+    }
+  }
+  const legs=new Set(matches.map(match=>match.leg).filter(Boolean));
+  if(legs.size===1)return `${first.stage} · ${[...legs][0]===1?"first":"second"} legs`;
+  return first.stage;
+}
+
+async function getCup(key) {
+  const cup=CUPS[key];
+  if(!cup)throw new Error("Unknown competition. Use c=ucl, uel or fac.");
+  const base=`https://site.api.espn.com/apis/site/v2/sports/soccer/${cup.slug}/scoreboard`;
+  const today=londonDate(Date.now());
+  const sourceStatus=[];
+  // The current month changes most, so it is cached for one minute (for live scores).
+  const loadMonth=offset=>fetchJson(`${base}?dates=${addMonths(today,offset)}&limit=300`,12000,offset===0?60:offset<0?3600:900)
+    .then(payload=>({offset,payload}),error=>{sourceStatus.push({source:`ESPN scoreboard (${addMonths(today,offset)})`,ok:false,error:errMessage(error)});return null;});
+  const tablePromise=cup.table?fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${cup.slug}/standings`,12000,120)
+    .then(cupTable,error=>{sourceStatus.push({source:"ESPN standings",ok:false,error:errMessage(error)});return null;}):Promise.resolve(null);
+  const months=(await Promise.all([loadMonth(0),loadMonth(1)])).filter(Boolean);
+  if(!months.length)throw new Error(`ESPN ${cup.name} data is unavailable. ${sourceStatus.map(item=>item.error).join(" | ")}`);
+  const collect=()=>{
+    const byId=new Map();
+    for(const {payload} of months){
+      const stageOf=cupStageFinder(payload);
+      for(const event of payload.events||[]){const match=cupMatch(event,stageOf);if(match)byId.set(match.id||matchKey(match),match);}
+    }
+    return [...byId.values()].sort((a,b)=>a.kickoffAt.localeCompare(b.kickoffAt));
+  };
+  const now=Date.now();
+  const isResult=match=>match.state==="post";
+  const isUpcoming=match=>match.state==="in"||(match.state==="pre"||match.state==="off")&&Date.parse(match.kickoffAt)>now-3*3600000;
+  let matches=collect();
+  // Look further back or ahead only when the two months above have no results or no fixtures.
+  const extra=[];
+  if(!matches.some(isResult))extra.push(loadMonth(-1));
+  if(!matches.some(isUpcoming))extra.push(loadMonth(2));
+  if(extra.length){months.push(...(await Promise.all(extra)).filter(Boolean));matches=collect();}
+  const current=months.find(item=>item.offset===0)?.payload||months[0].payload;
+  const league=current?.leagues?.[0]||{};
+  const season=String(league.season?.displayName||"").match(/\d{4}-\d{2}/)?.[0]||"";
+  // Only show a league phase table from the same season as the matches.
+  let table=await tablePromise;
+  if(table&&season&&table.season&&table.season!==season)table=null;
+  const results=cupBlock(matches.filter(isResult),true);
+  const upcoming=matches.filter(isUpcoming);
+  const fixtures=cupBlock(upcoming,false);
+  // When only a few matches are left (e.g. a rearranged tie), the next round is shown as well.
+  const later=fixtures.length&&fixtures.length<4?cupBlock(upcoming.slice(fixtures.length),false):[];
+  // For second legs still to play, show the first leg's score.
+  for(const match of [...fixtures,...later]){
+    if(match.leg!==2)continue;
+    const first=matches.find(other=>other.leg===1&&other.state==="post"&&other.home===match.away&&other.away===match.home);
+    if(first)match.firstLeg={home:first.home,away:first.away,hs:first.hs,as:first.as};
+  }
+  // The stage being played next (or now) is "current"; ESPN's own stage windows are the fallback.
+  const stages=(league.calendar?.[0]?.entries||[]).map(entry=>{
+    const [label,short]=cupStageNames(entry.label);
+    const start=Date.parse(entry.startDate),end=Date.parse(entry.endDate);
+    return {label,short,dates:ukDateRange(entry.detail),state:now>=end?"done":now>=start?"current":"next"};
+  });
+  const focusMatch=fixtures[0]||results[results.length-1];
+  const focus=focusMatch&&focusMatch.season===season?stages.findIndex(stage=>stage.label===focusMatch.stage):-1;
+  if(focus>=0)stages.forEach((stage,index)=>{stage.state=index<focus?"done":index===focus?"current":"next";});
+  const logos=league.logos||[];
+  sourceStatus.push({source:"ESPN scoreboard",ok:true,used:true,months:months.length});
+  if(cup.table)sourceStatus.push({source:"ESPN standings",ok:!!table,used:!!table});
+  return {
+    updatedAt:new Date().toISOString(),key,name:cup.name,source:"ESPN",
+    season,
+    logo:espnImage(logos.find(item=>(item.rel||[]).includes("default"))?.href||logos[0]?.href,64),
+    logoDark:espnImage(logos.find(item=>(item.rel||[]).includes("dark"))?.href||logos[0]?.href,64),
+    stages,matchdays:cup.matchdays||null,table,
+    results:{label:cupBlockLabel(results,table,false),matches:results},
+    fixtures:{label:cupBlockLabel(fixtures,table,true),matches:fixtures},
+    later:{label:cupBlockLabel(later,table,true),matches:later},
+    live:matches.some(match=>match.state==="in"),sourceStatus
+  };
+}
+
 // Quick reachability check of every football data source, for troubleshooting.
 async function getSourceStatus() {
   const bootstrap=await fetchJson(FPL_URL,10000,60).catch(()=>null);
@@ -1371,7 +1571,8 @@ async function getSourceStatus() {
     [`Results (backup 2): football-data.co.uk ${ctx.season}`,footballDataUrl(ctx.code)],
     ["Recent results, cards, goals and live scores: ESPN scoreboard",ESPN_SCOREBOARD_URL],
     ["Top scorers, fixtures and crests (main): FPL",FPL_URL],
-    ["Top scorers (backup): ESPN statistics",ESPN_STATS_URL]
+    ["Top scorers (backup): ESPN statistics",ESPN_STATS_URL],
+    ["Champions League, Europa League and FA Cup: ESPN","https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard"]
   ];
   const results=await Promise.all(checks.map(async ([name,url])=>{
     const started=Date.now();
@@ -1398,8 +1599,13 @@ export default {
       if(url.pathname==="/api/news")return json(await getNews(url.origin));
       if(url.pathname==="/api/fixtures")return json(await getFixtures());
       if(url.pathname==="/api/live")return json(await getLive());
+      if(url.pathname==="/api/cups"){
+        const key=url.searchParams.get("c")||"";
+        if(!key)return json({competitions:Object.entries(CUPS).map(([c,cup])=>({c,name:cup.name,url:`/api/cups?c=${c}`}))});
+        return json(await getCup(key));
+      }
       if(url.pathname==="/api/sources")return json(await getSourceStatus());
-      return json({error:"Not found. Use /health, /api/table, /api/scorers, /api/news, /api/fixtures, /api/live or /api/sources."},404);
+      return json({error:"Not found. Use /health, /api/table, /api/scorers, /api/news, /api/fixtures, /api/live, /api/cups or /api/sources."},404);
     } catch(error) {
       return json({
         error:"The requested football information could not be retrieved.",

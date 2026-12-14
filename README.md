@@ -15,6 +15,7 @@ It puts the full standings, live scores, each club's next match and last five re
 - **Live scores** on match days: a strip of today's matches, with goals and cards as they happen. It checks every minute while games are on.
 - **Eight views:** the normal table, home only, away only, a form table (last 5 games), a projected final table, points gaps (to the top, the top four and safety), the latest matchday with the next fixtures, and season records such as the biggest win and the longest unbeaten run.
 - **Club pages:** tap a club for its full season of results, home and away records, next matches, top scorer and points gaps.
+- **Cups and Europe** under the table: the Champions League, Europa League and FA Cup, each with its current stage, the league phase table, the latest results (with aggregate scores and penalties), the next fixtures and where the Premier League clubs stand. Live cup scores update every minute.
 
 **Players and news**
 - **Top 6 goalscorers, assists and bookings**, with player photos and club crests.
@@ -44,6 +45,7 @@ It puts the full standings, live scores, each club's next match and last five re
 | Goals and cards (player and minute) from the table | ✅ | ❌ (only on the match page) |
 | Home, away and form tables | ✅ | ❌ |
 | Projected table, points gaps and season records | ✅ | ❌ |
+| Champions League, Europa League and FA Cup on the same page | ✅ Stage, table, results and fixtures | ➖ Separate pages |
 | Top scorers with photos beside the table | ✅ Top 6 | ✅ Top 3 |
 | Assists and booking leaders | ✅ | ✅ |
 | Top 10 news stories with an image and summary, filterable by club | ✅ | ➖ Separate tab, no summaries |
@@ -147,6 +149,7 @@ All data is fetched live from public sources. None of it is stored in this repos
 | Live scores, goals, cards and kick-off times | ESPN's public scoreboard. Backup: Fantasy Premier League |
 | Fixtures | Fantasy Premier League. Backup: ESPN's scoreboard |
 | Season, clubs, player stats, player photos and club crests | Fantasy Premier League and premierleague.com. Backup: ESPN statistics |
+| Champions League, Europa League and FA Cup | ESPN's public scoreboard and standings. No backup: the page keeps the last information it saved |
 | News | BBC Sport and The Guardian RSS feeds, ESPN |
 | Article text for summaries | The publisher's page, or [Jina Reader](https://jina.ai/reader/) |
 | Backup news images | [TheSportsDB](https://www.thesportsdb.com/) and [Openverse](https://openverse.org/) |
