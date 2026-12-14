@@ -13,7 +13,7 @@ It puts the full standings, each club's last five results with match details, th
 - **Top 6 goalscorers** with player photos and club crests, next to the table.
 - **Top 10 news stories** from BBC Sport, The Guardian and ESPN, ranked by freshness and relevance. Each story always has a picture: the article's own image, or a photo of the club it's about. Hover over the ⓘ to read a short summary.
 - **Updates itself** every 30 minutes, whenever you come back to the tab, or when you click **Update now**.
-- **Keeps working when something breaks.** If a data source is down, it shows the last good data it saved instead of a blank page.
+- **Keeps working when something breaks.** Results, cards and top scorers each have backup sources, so if one goes down it switches to another automatically. If every source is down, it shows the last good data it saved instead of a blank page.
 - **Works on phones**, with a separate layout for small screens.
 - **Private if you want it.** You can put it behind a one-click Cloudflare sign-in so only your email address can open it.
 - **No ads, no analytics, no cookies.** The page only saves its last data in your own browser.
@@ -111,6 +111,7 @@ Now Cloudflare asks for a one-time code sent to your email before it shows the p
 
 - **Cost:** everything here fits inside Cloudflare's free plan, which allows [100,000 Worker requests a day](https://developers.cloudflare.com/workers/platform/limits/). One person refreshing every 30 minutes uses only a tiny fraction of that.
 - **Your data Worker is public.** Anyone who knows its address can read the same football data from it. It's read-only and holds nothing personal.
+- **Checking the sources:** open `https://premier-league-data.YOUR-SUBDOMAIN.workers.dev/api/sources` to see whether each main and backup source is responding.
 - **News needs at least 10 stories.** If the news feeds return fewer, or block requests for a while, the dashboard keeps showing the last news it saved.
 - **New season:** this version is set up for 2026/27. When a new season starts, update `SEASON`, `CSV_URL` and the `CLUBS` list in `data-worker.js`, and `SEASON` in `index.html`.
 - **Updating the code:** repeat Step 3 (paste the new `data-worker.js`) or Step 5 (upload the new `index.html`), remembering to redo Step 4.
@@ -121,9 +122,9 @@ All data is fetched live from public sources. None of it is stored in this repos
 
 | Data | Source |
 |---|---|
-| Results and standings | [Open-Matchday](https://github.com/oladeeayo/open-matchday), with ESPN filling in recent results it hasn't added yet |
-| Cards and kick-off times | ESPN's public scoreboard |
-| Top scorers, player photos and club crests | Fantasy Premier League and premierleague.com |
+| Results and standings | [Open-Matchday](https://github.com/oladeeayo/open-matchday). Backups: Fantasy Premier League fixtures, then [football-data.co.uk](https://www.football-data.co.uk/). ESPN fills in recent results the source hasn't added yet |
+| Cards and kick-off times | ESPN's public scoreboard. Backup: Fantasy Premier League |
+| Top scorers, player photos and club crests | Fantasy Premier League and premierleague.com. Backup: ESPN statistics |
 | News | BBC Sport and The Guardian RSS feeds, ESPN |
 | Article text for summaries | The publisher's page, or [Jina Reader](https://jina.ai/reader/) |
 | Backup news images | [TheSportsDB](https://www.thesportsdb.com/) and [Openverse](https://openverse.org/) |

@@ -1,5 +1,5 @@
 /**
- * Premier League data Worker v3.4
+ * Premier League data Worker v3.5
  *
  * Endpoints:
  *   GET /health       Worker health/version
@@ -7,18 +7,32 @@
  *   GET /api/scorers  Top six league scorers and headshots
  *   GET /api/news     Ten ranked Premier League news stories with image provenance
  *
+ *   GET /api/sources  Quick check of every data source (main and backup)
+ *
  * No API key is required. The worker is read-only and returns public football data.
- * Sources: Open-Matchday CSV, ESPN public site endpoints, Fantasy Premier League
- * bootstrap data, BBC Sport and The Guardian RSS. These public feeds are external
+ * Each kind of football data has backup sources, tried in order when one fails:
+ *   Results/table: Open-Matchday CSV -> Fantasy Premier League fixtures -> football-data.co.uk CSV
+ *                  (ESPN, then FPL, fill in recent results the chosen source has not added yet)
+ *   Cards:         ESPN match events -> FPL fixture stats (names, no minutes) -> results-source totals
+ *   Top scorers:   Fantasy Premier League -> ESPN league statistics
+ *   Club crests:   FPL club codes -> built-in club codes
+ * News comes from ESPN, BBC Sport and The Guardian. These public feeds are external
  * dependencies and can change without notice; the page keeps a validated snapshot.
  */
 
-const VERSION = "3.4.0";
+const VERSION = "3.5.0";
 const SEASON = "2026-27";
 const CSV_URL = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/ENG_1_premier-league/results_2627.csv";
 const FPL_URL = "https://fantasy.premierleague.com/api/bootstrap-static/";
 const ESPN_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard";
 const ESPN_NEWS_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news";
+// Backup sources for football data (see the header).
+const FPL_FIXTURES_URL = "https://fantasy.premierleague.com/api/fixtures/";
+const FOOTBALL_DATA_URL = "https://football-data.co.uk/mmz4281/2627/E0.csv";
+const ESPN_STATS_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/statistics";
+// FPL numbers its clubs 1-20 alphabetically by its own club names each season. These are the
+// 2026/27 numbers, used only if FPL's own club list cannot be fetched at the same time.
+const FPL_TEAM_IDS_FALLBACK = {1:"Arsenal",2:"Aston Villa",3:"Bournemouth",4:"Brentford",5:"Brighton",6:"Chelsea",7:"Coventry City",8:"Crystal Palace",9:"Everton",10:"Fulham",11:"Hull City",12:"Ipswich Town",13:"Leeds United",14:"Liverpool",15:"Manchester City",16:"Manchester United",17:"Newcastle United",18:"Nottingham Forest",19:"Tottenham Hotspur",20:"Sunderland"};
 // The results CSV is updated in batches and can be a day or more behind. Completed
 // matches that ESPN already has, but the CSV does not, are added from ESPN. The scan
 // starts a few days before the CSV's latest result and is capped to stay inside the
@@ -33,7 +47,7 @@ const CLUBS = [
   {name:"Brentford",display:"Brentford",short:"BRE",badge:94},
   {name:"Brighton",display:"Brighton",short:"BHA",badge:36},
   {name:"Chelsea",display:"Chelsea",short:"CHE",badge:8},
-  {name:"Coventry City",display:"Coventry",short:"COV",badge:0},
+  {name:"Coventry City",display:"Coventry",short:"COV",badge:9},
   {name:"Crystal Palace",display:"Palace",short:"CRY",badge:31},
   {name:"Everton",display:"Everton",short:"EVE",badge:11},
   {name:"Fulham",display:"Fulham",short:"FUL",badge:54},
@@ -56,7 +70,7 @@ const TEAM_ALIASES = {
   "ipswich":"Ipswich Town","ipswich town":"Ipswich Town",
   "leeds":"Leeds United","leeds united":"Leeds United",
   "man city":"Manchester City","manchester city":"Manchester City",
-  "man utd":"Manchester United","manchester utd":"Manchester United","manchester united":"Manchester United",
+  "man utd":"Manchester United","man united":"Manchester United","manchester utd":"Manchester United","manchester united":"Manchester United",
   "newcastle":"Newcastle United","newcastle united":"Newcastle United",
   "nott'm forest":"Nottingham Forest","nottingham forest":"Nottingham Forest",
   "spurs":"Tottenham Hotspur","tottenham":"Tottenham Hotspur","tottenham hotspur":"Tottenham Hotspur"
@@ -742,69 +756,146 @@ function scoreboardLoader() {
     return cache.get(date);
   };
 }
-function ukKickoff(date,sourceTime) {
-  // Open-Matchday documents CSV kickoff times using its fixed CET-1 (UTC+1)
-  // convention. Parse with that explicit offset, then localise through the
-  // Europe/London rules. For recent matches ESPN's event timestamp below is
-  // preferred when present, because the CSV convention is not DST-aware.
-  const instant=`${date}T${sourceTime}:00+01:00`;
-  return formatUkKickoff(instant);
+// --- Results sources --------------------------------------------------------------
+// Every results source is converted to the same list of completed matches:
+// {date, kickoffAt, home, away, hs, as, homeYellow, awayYellow, homeRed, awayRed, kickoffSource}
+function validScore(value) { return Number.isInteger(value)&&value>=0; }
+
+function resultsFromOpenMatchday(csvText) {
+  const results=[];
+  for(const row of parseCsv(csvText)){
+    if(row.ft_home===""||row.ft_away==="")continue;
+    const home=canonicalClub(row.home),away=canonicalClub(row.away);
+    if(!home||!away)throw new Error(`Unrecognised club in results CSV: ${row.home} / ${row.away}`);
+    const hs=numberOrNull(row.ft_home),as=numberOrNull(row.ft_away);
+    if(!validScore(hs)||!validScore(as))throw new Error("A completed match contains an invalid score.");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||!/^\d{2}:\d{2}$/.test(row.time))throw new Error(`A completed match has an invalid date/time: ${row.date} ${row.time}`);
+    // Open-Matchday kick-off times are UK local time for almost every match (checked against
+    // FPL's exact kick-off times), but its newest rows can be an hour ahead until corrected.
+    // So the latest matches use ESPN's times, or FPL's when ESPN is down (see getTable).
+    results.push({date:row.date,kickoffAt:ukLocalInstant(row.date,row.time),home,away,hs,as,
+      homeYellow:numberOrNull(row.home_yellow),awayYellow:numberOrNull(row.away_yellow),homeRed:numberOrNull(row.home_red),awayRed:numberOrNull(row.away_red),
+      kickoffSource:"Open-Matchday",sourceCETMinus1Time:row.time});
+  }
+  return results;
 }
-function buildTable(csv,sourceLastModified=null,extraResults=[]) {
-  const records=parseCsv(csv);
+
+function fplTeamNames(bootstrap) {
+  const teams=new Map(Object.entries(FPL_TEAM_IDS_FALLBACK).map(([id,name])=>[Number(id),name]));
+  for(const team of Array.isArray(bootstrap?.teams)?bootstrap.teams:[]){
+    const name=canonicalClub(team.name||"");
+    if(name)teams.set(Number(team.id),name);
+  }
+  return teams;
+}
+
+function finishedFplFixtures(fixtures,bootstrap) {
+  if(!Array.isArray(fixtures))throw new Error("FPL fixtures had an unexpected format.");
+  const teams=fplTeamNames(bootstrap);
+  const finished=[];
+  for(const fixture of fixtures){
+    if(!(fixture.finished||fixture.finished_provisional))continue;
+    const home=teams.get(Number(fixture.team_h)),away=teams.get(Number(fixture.team_a));
+    if(!home||!away)throw new Error(`Unrecognised FPL club number: ${fixture.team_h} / ${fixture.team_a}`);
+    if(!validScore(fixture.team_h_score)||!validScore(fixture.team_a_score)||!Number.isFinite(new Date(fixture.kickoff_time).getTime()))continue;
+    finished.push({fixture,home,away});
+  }
+  return finished;
+}
+
+function resultsFromFplFixtures(fixtures,bootstrap) {
+  return finishedFplFixtures(fixtures,bootstrap).map(({fixture,home,away})=>{
+    const stat=identifier=>(fixture.stats||[]).find(item=>item.identifier===identifier);
+    const total=(identifier,side)=>{const item=stat(identifier);return item?(item[side]||[]).reduce((sum,entry)=>sum+Number(entry.value||0),0):null;};
+    return {date:londonDate(fixture.kickoff_time),kickoffAt:fixture.kickoff_time,home,away,hs:fixture.team_h_score,as:fixture.team_a_score,
+      homeYellow:total("yellow_cards","h"),awayYellow:total("yellow_cards","a"),homeRed:total("red_cards","h"),awayRed:total("red_cards","a"),
+      kickoffSource:"FPL"};
+  });
+}
+
+// FPL records who was booked in each match, but not the minute.
+function cardEventsFromFpl(fixtures,bootstrap) {
+  const events=new Map();
+  if(!Array.isArray(bootstrap?.elements))return events;
+  const names=new Map(bootstrap.elements.map(player=>[player.id,player.web_name||[player.first_name,player.second_name].filter(Boolean).join(" ")]));
+  for(const {fixture,home,away} of finishedFplFixtures(fixtures,bootstrap)){
+    const entry={home:[],away:[],complete:false};
+    for(const [identifier,colour] of [["yellow_cards","yellow"],["red_cards","red"]]){
+      const stat=(fixture.stats||[]).find(item=>item.identifier===identifier);
+      for(const [side,key] of [["h","home"],["a","away"]]){
+        for(const item of stat?.[side]||[]){
+          for(let count=0;count<Number(item.value||0);count++)entry[key].push([names.get(item.element)||"Player name unavailable",colour,"Minute unavailable"]);
+        }
+      }
+    }
+    events.set(`${home}|${away}`,entry);
+  }
+  return events;
+}
+
+// football-data.co.uk gives dates as dd/mm/yyyy and kick-off times in UK local time.
+function ukLocalInstant(date,time) {
+  let instant=Date.parse(`${date}T${time}:00Z`);
+  if(formatUkKickoff(instant).time!==time)instant-=3600000; // British Summer Time
+  return new Date(instant).toISOString();
+}
+function resultsFromFootballData(csvText) {
+  const results=[];
+  for(const row of parseCsv(csvText)){
+    if(!row.HomeTeam||row.FTHG===""||row.FTAG===""||row.FTHG===undefined)continue;
+    const home=canonicalClub(row.HomeTeam),away=canonicalClub(row.AwayTeam);
+    if(!home||!away)throw new Error(`Unrecognised club in football-data CSV: ${row.HomeTeam} / ${row.AwayTeam}`);
+    const day=/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(row.Date||"");
+    const time=/^\d{2}:\d{2}$/.test(row.Time||"")?row.Time:"15:00";
+    const hs=numberOrNull(row.FTHG),as=numberOrNull(row.FTAG);
+    if(!day||!validScore(hs)||!validScore(as))throw new Error("A football-data match has an invalid date or score.");
+    const date=`${day[3].length===2?`20${day[3]}`:day[3]}-${day[2]}-${day[1]}`;
+    results.push({date,kickoffAt:ukLocalInstant(date,time),home,away,hs,as,
+      homeYellow:numberOrNull(row.HY),awayYellow:numberOrNull(row.AY),homeRed:numberOrNull(row.HR),awayRed:numberOrNull(row.AR),
+      kickoffSource:"football-data.co.uk"});
+  }
+  return results;
+}
+
+function buildTable(results,{source,sourceUrl,sourceLastModified=null,extraResults=[]}) {
   const clubs=new Map(CLUBS.map(club=>[club.name,{...club,mp:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,pts:0}]));
   const matches=[];const seen=new Set();
-  const tally=(home,away,hs,as)=>{
-    const h=clubs.get(home),a=clubs.get(away);
+  const add=(result,resultSource,strict)=>{
+    // A home/away pairing happens once a season, so it identifies the fixture even if
+    // two sources disagree on the date.
+    const pair=`${result.home}|${result.away}`;
+    if(seen.has(pair)){
+      if(strict)throw new Error(`Duplicate completed fixture: ${result.date}|${pair}`);
+      return;
+    }
+    seen.add(pair);
+    const kickoff=formatUkKickoff(result.kickoffAt);
+    const cards=[result.homeYellow??null,result.awayYellow??null,result.homeRed??null,result.awayRed??null];
+    matches.push({date:result.date,time:kickoff.time,home:result.home,away:result.away,hs:result.hs,as:result.as,tz:kickoff.tz,
+      sourceCETMinus1Time:result.sourceCETMinus1Time??null,kickoffSource:result.kickoffSource,resultSource,
+      homeYellow:cards[0],awayYellow:cards[1],homeRed:cards[2],awayRed:cards[3],cardTotalsAvailable:cards.every(value=>value!==null)});
+    const h=clubs.get(result.home),a=clubs.get(result.away),hs=result.hs,as=result.as;
     h.mp++;a.mp++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
     if(hs>as){h.w++;h.pts+=3;a.l++;}
     else if(as>hs){a.w++;a.pts+=3;h.l++;}
     else{h.d++;a.d++;h.pts++;a.pts++;}
   };
-  for(const row of records){
-    if(row.ft_home===""||row.ft_away==="")continue;
-    const home=canonicalClub(row.home),away=canonicalClub(row.away);
-    if(!home||!away)throw new Error(`Unrecognised club in results CSV: ${row.home} / ${row.away}`);
-    const hs=numberOrNull(row.ft_home),as=numberOrNull(row.ft_away);
-    if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)throw new Error("A completed match contains an invalid score.");
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||!/^\d{2}:\d{2}$/.test(row.time))throw new Error(`A completed match has an invalid date/time: ${row.date} ${row.time}`);
-    const key=`${row.date}|${home}|${away}`;
-    if(seen.has(key))throw new Error(`Duplicate completed fixture: ${key}`);
-    seen.add(key);
-    const homeYellow=numberOrNull(row.home_yellow),awayYellow=numberOrNull(row.away_yellow),homeRed=numberOrNull(row.home_red),awayRed=numberOrNull(row.away_red);
-    const kickoff=ukKickoff(row.date,row.time);
-    const match={date:row.date,time:kickoff.time,home,away,hs,as,tz:kickoff.tz,sourceCETMinus1Time:row.time,kickoffSource:"Open-Matchday",homeYellow,awayYellow,homeRed,awayRed,cardTotalsAvailable:[homeYellow,awayYellow,homeRed,awayRed].every(value=>value!==null)};
-    matches.push(match);
-    tally(home,away,hs,as);
-  }
-  // Completed matches the CSV has not caught up with yet (see getMissingResults).
-  for(const extra of extraResults){
-    const key=`${extra.date}|${extra.home}|${extra.away}`;
-    if(seen.has(key))continue;
-    seen.add(key);
-    const kickoff=formatUkKickoff(extra.kickoffAt);
-    matches.push({date:extra.date,time:kickoff.time,home:extra.home,away:extra.away,hs:extra.hs,as:extra.as,tz:kickoff.tz,sourceCETMinus1Time:null,kickoffSource:"ESPN",resultSource:"ESPN",homeYellow:null,awayYellow:null,homeRed:null,awayRed:null,cardTotalsAvailable:false});
-    tally(extra.home,extra.away,extra.hs,extra.as);
-  }
-  if(matches.length<50||[...clubs.values()].some(team=>team.mp===0))throw new Error("The results CSV is incomplete; refusing to publish partial standings.");
+  for(const result of results)add(result,source,true);
+  // Completed matches the chosen source has not caught up with yet.
+  for(const result of extraResults)add(result,result.resultSource,false);
+  if(matches.length<50||[...clubs.values()].some(team=>team.mp===0))throw new Error(`${source} results are incomplete; refusing to publish partial standings.`);
   for(const team of clubs.values()){
     team.gd=team.gf-team.ga;
     if(team.mp!==team.w+team.d+team.l||team.pts!==3*team.w+team.d)throw new Error(`Standings validation failed for ${team.name}.`);
   }
   matches.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const teams=[...clubs.values()].sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.name.localeCompare(b.name));
-  return {season:SEASON,updatedAt:new Date().toISOString(),source:"Open-Matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",sourceLastModified,teams,matches,cardEvents:{},cardEventsSource:"ESPN public match event records",standingsNote:"Standings are recomputed from completed league results. Recent match kickoff times prefer ESPN event timestamps localised to Europe/London; the CSV fallback uses the source fixed CET-1 convention. Completed matches not yet in the results CSV are taken from ESPN until the CSV catches up."};
+  return {season:SEASON,updatedAt:new Date().toISOString(),source,sourceUrl,sourceLastModified,teams,matches,cardEvents:{},cardEventsSource:"ESPN public match event records",standingsNote:"Standings are recomputed from completed league results. Recent match kickoff times use ESPN (or FPL) timestamps localised to Europe/London. Completed matches not yet in the results source are taken from ESPN (or FPL) until it catches up."};
 }
 
-async function getMissingResults(csvText,loadScoreboard) {
-  const existing=new Set();let lastDate="";
-  for(const row of parseCsv(csvText)){
-    if(row.ft_home===""||row.ft_away==="")continue;
-    // A home/away pairing happens once a season, so it identifies the fixture even if
-    // the two sources disagree on the date.
-    existing.add(`${canonicalClub(row.home)}|${canonicalClub(row.away)}`);
-    if(row.date>lastDate)lastDate=row.date;
-  }
+async function getMissingResults(results,loadScoreboard) {
+  const existing=new Set(results.map(result=>`${result.home}|${result.away}`));
+  const lastDate=results.reduce((latest,result)=>result.date>latest?result.date:latest,"");
   const today=londonDate(Date.now());
   const earliest=addDays(today,-(MAX_RESULT_SCAN_DAYS-1));
   let start=lastDate?addDays(lastDate,-RESULT_GAP_LOOKBACK_DAYS):earliest;
@@ -827,14 +918,14 @@ async function getMissingResults(csvText,loadScoreboard) {
       const pair=`${home}|${away}`;
       if(existing.has(pair))continue;
       const hs=Number(homeSide.score),as=Number(awaySide.score);
-      if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)continue;
+      if(!validScore(hs)||!validScore(as))continue;
       const kickoffAt=competition.date||event.date;
       if(!Number.isFinite(new Date(kickoffAt).getTime()))continue;
       existing.add(pair);
-      added.push({date:londonDate(kickoffAt),kickoffAt,home,away,hs,as});
+      added.push({date:londonDate(kickoffAt),kickoffAt,home,away,hs,as,kickoffSource:"ESPN",resultSource:"ESPN"});
     }
   });
-  return {matches:added,status:{source:"ESPN",csvLatestResult:lastDate||null,checkedDates:dates.length,failedDates,added:added.map(match=>`${match.date} ${match.home} ${match.hs}-${match.as} ${match.away}`)}};
+  return {matches:added,status:{source:"ESPN",sourceLatestResult:lastDate||null,scanFrom:start,checkedDates:dates.length,failedDates,added:added.map(match=>`${match.date} ${match.home} ${match.hs}-${match.as} ${match.away}`)}};
 }
 
 function recentCardDates(matches) {
@@ -912,21 +1003,86 @@ async function getCardEvents(matches,loadScoreboard) {
   };
 }
 async function getTable() {
-  const fplPromise=fetchJson(FPL_URL,12000,900).catch(()=>null);
-  const {text,lastModified}=await fetchText(CSV_URL,"text/csv",15000,300);
+  const bootstrapPromise=fetchJson(FPL_URL,12000,900).catch(()=>null);
+  // FPL fixtures are only downloaded when they are needed, to keep normal updates light.
+  let fixturesPromise=null;
+  const loadFplFixtures=()=>fixturesPromise||(fixturesPromise=fetchJson(FPL_FIXTURES_URL,12000,300));
+  const sourceStatus=[];
+  const resultSources=[
+    {name:"Open-Matchday",url:"https://github.com/oladeeayo/open-matchday",load:async()=>{
+      const {text,lastModified}=await fetchText(CSV_URL,"text/csv",15000,300);
+      return {results:resultsFromOpenMatchday(text),lastModified};
+    }},
+    {name:"Fantasy Premier League fixtures",url:"https://fantasy.premierleague.com/fixtures",load:async()=>{
+      const [fixtures,bootstrap]=await Promise.all([loadFplFixtures(),bootstrapPromise]);
+      return {results:resultsFromFplFixtures(fixtures,bootstrap),lastModified:null};
+    }},
+    {name:"football-data.co.uk",url:"https://www.football-data.co.uk/englandm.php",load:async()=>{
+      const {text,lastModified}=await fetchText(FOOTBALL_DATA_URL,"text/csv,text/plain,*/*",15000,600);
+      return {results:resultsFromFootballData(text),lastModified};
+    }}
+  ];
+  // Use the first source that returns a complete, valid season of results.
+  let base=null;
+  for(const source of resultSources){
+    try {
+      const loaded=await source.load();
+      buildTable(loaded.results,{source:source.name,sourceUrl:source.url});
+      base={...source,...loaded};
+      sourceStatus.push({source:source.name,role:"results",ok:true,matches:loaded.results.length,used:true});
+      break;
+    } catch(error) {sourceStatus.push({source:source.name,role:"results",ok:false,error:errMessage(error)});}
+  }
+  if(!base)throw new Error(`No results source is available. ${sourceStatus.map(item=>`${item.source}: ${item.error}`).join(" | ")}`);
+
+  // Fill in recent results the chosen source has not added yet: ESPN first, then FPL for
+  // anything ESPN could not cover (ESPN unavailable, or a gap older than its scan window).
   const loadScoreboard=scoreboardLoader();
-  const missing=await getMissingResults(text,loadScoreboard);
-  const table=buildTable(text,lastModified,missing.matches);
+  const missing=await getMissingResults(base.results,loadScoreboard);
+  const extras=[...missing.matches];
+  const sourceIsFpl=base.name==="Fantasy Premier League fixtures";
+  const espnIncomplete=missing.status.failedDates.length>0||(missing.status.sourceLatestResult&&missing.status.sourceLatestResult<missing.status.scanFrom);
+  if(!sourceIsFpl&&espnIncomplete){
+    try {
+      const have=new Set([...base.results,...extras].map(result=>`${result.home}|${result.away}`));
+      const [fixtures,bootstrap]=await Promise.all([loadFplFixtures(),bootstrapPromise]);
+      const fplExtras=resultsFromFplFixtures(fixtures,bootstrap).filter(result=>!have.has(`${result.home}|${result.away}`)).map(result=>({...result,resultSource:"FPL"}));
+      extras.push(...fplExtras);
+      sourceStatus.push({source:"Fantasy Premier League fixtures",role:"recent results",ok:true,added:fplExtras.length});
+    } catch(error) {sourceStatus.push({source:"Fantasy Premier League fixtures",role:"recent results",ok:false,error:errMessage(error)});}
+  }
+  const table=buildTable(base.results,{source:base.name,sourceUrl:base.url,sourceLastModified:base.lastModified,extraResults:extras});
   const [cards,fpl]=await Promise.all([
     getCardEvents(table.matches,loadScoreboard),
-    fplPromise
+    bootstrapPromise
   ]);
+  // If ESPN was unavailable for some dates, the latest matches get FPL's list of bookings
+  // (names, no minutes) and FPL's exact kick-off times instead.
+  if(cards.status.failedDates.length){
+    try {
+      const fixtures=await loadFplFixtures();
+      const fplCards=cardEventsFromFpl(fixtures,fpl);
+      const fplKickoffs=new Map(finishedFplFixtures(fixtures,fpl).map(({fixture,home,away})=>[`${home}|${away}`,fixture.kickoff_time]));
+      let filled=0;
+      for(const match of recentCardDates(table.matches).matches){
+        const pair=`${match.home}|${match.away}`,key=matchKey(match),backup=fplCards.get(pair);
+        if(!cards.events[key]&&backup){cards.events[key]=backup;filled++;}
+        if(match.kickoffSource!=="ESPN"&&fplKickoffs.has(pair)){
+          const kickoff=formatUkKickoff(fplKickoffs.get(pair));
+          match.time=kickoff.time;match.tz=kickoff.tz;match.kickoffSource="FPL";
+        }
+      }
+      cards.status.fplBackupFixtures=filled;
+    } catch(error) {cards.status.fplBackupError=errMessage(error);}
+  }
   table.cardEvents=cards.events;
   table.cardEventsStatus=cards.status;
   table.recentResultsStatus=missing.status;
+  table.sourceStatus=sourceStatus;
 
   // Use the current official FPL team codes for badge URLs rather than relying
   // on a manually-maintained list (newly promoted clubs may otherwise be 0).
+  // If FPL is unavailable, the built-in codes in CLUBS are used.
   if(Array.isArray(fpl?.teams)){
     const fplByName=new Map();
     for(const sourceTeam of fpl.teams){
@@ -947,7 +1103,7 @@ async function getTable() {
   return table;
 }
 
-async function getScorers() {
+async function scorersFromFpl() {
   const payload=await fetchJson(FPL_URL,12000,900);
   if(!Array.isArray(payload.teams)||!Array.isArray(payload.elements))throw new Error("Fantasy Premier League player data had an unexpected format.");
   const teamById=new Map(payload.teams.map(team=>[team.id,team]));
@@ -968,8 +1124,67 @@ async function getScorers() {
     };
   });
   if(list.length<6)throw new Error("Fewer than six Premier League players have a recorded goal this season.");
-  const retrievedAt=new Date().toISOString();
-  return {updatedAt:retrievedAt,retrievedAt,source:"Fantasy Premier League public statistics",scorers:list};
+  return {source:"Fantasy Premier League public statistics",scorers:list};
+}
+
+async function scorersFromEspn() {
+  const payload=await fetchJson(ESPN_STATS_URL,12000,900);
+  const goalsLeaders=(Array.isArray(payload?.stats)?payload.stats:[]).find(item=>item.name==="goalsLeaders");
+  const list=[];let lastGoals=null,rank=0;
+  for(const leader of Array.isArray(goalsLeaders?.leaders)?goalsLeaders.leaders:[]){
+    if(list.length>=6)break;
+    const athlete=leader.athlete||{};const goals=Number(leader.value);
+    if(!athlete.displayName||!Number.isFinite(goals)||goals<=0)continue;
+    if(goals!==lastGoals)rank=list.length+1;lastGoals=goals;
+    const clubName=canonicalClub(athlete.team?.displayName||athlete.team?.name||"");
+    const club=CLUBS.find(item=>item.name===clubName);
+    const badge=club?.badge||0;
+    list.push({
+      rank,name:athlete.displayName,shortName:athlete.shortName||athlete.displayName,
+      club:clubName||athlete.team?.displayName||"Unknown club",clubDisplay:club?.short||athlete.team?.abbreviation||"",
+      short:club?.short||"",badge,clubBadge:badge?`https://resources.premierleague.com/premierleague/badges/70/t${badge}.png`:absoluteHttpUrl(athlete.team?.logos?.[0]?.href||"","https://a.espncdn.com/"),
+      goals,
+      // ESPN has photos for only some players; the page shows initials when there is none.
+      image:/^\d+$/.test(String(athlete.id||""))?`https://a.espncdn.com/i/headshots/soccer/players/full/${athlete.id}.png`:"",
+      imageFallback:""
+    });
+  }
+  if(list.length<6)throw new Error("ESPN statistics listed fewer than six goalscorers.");
+  return {source:"ESPN league statistics",scorers:list};
+}
+
+async function getScorers() {
+  const sourceStatus=[];
+  for(const [name,load] of [["Fantasy Premier League",scorersFromFpl],["ESPN",scorersFromEspn]]){
+    try {
+      const result=await load();
+      sourceStatus.push({source:name,ok:true,used:true});
+      const retrievedAt=new Date().toISOString();
+      return {updatedAt:retrievedAt,retrievedAt,...result,sourceStatus};
+    } catch(error) {sourceStatus.push({source:name,ok:false,error:errMessage(error)});}
+  }
+  throw new Error(`No top-scorer source is available. ${sourceStatus.map(item=>`${item.source}: ${item.error}`).join(" | ")}`);
+}
+
+// Quick reachability check of every football data source, for troubleshooting.
+async function getSourceStatus() {
+  const checks=[
+    ["Results (main): Open-Matchday",CSV_URL],
+    ["Results (backup 1): FPL fixtures",FPL_FIXTURES_URL],
+    ["Results (backup 2): football-data.co.uk",FOOTBALL_DATA_URL],
+    ["Recent results and cards: ESPN scoreboard",ESPN_SCOREBOARD_URL],
+    ["Top scorers (main) and crests: FPL",FPL_URL],
+    ["Top scorers (backup): ESPN statistics",ESPN_STATS_URL]
+  ];
+  const results=await Promise.all(checks.map(async ([name,url])=>{
+    const started=Date.now();
+    try {
+      const response=await fetchResponse(url,"*/*",10000,60);
+      response.body?.cancel();
+      return {source:name,ok:true,status:response.status,ms:Date.now()-started};
+    } catch(error) {return {source:name,ok:false,error:errMessage(error),ms:Date.now()-started};}
+  }));
+  return {checkedAt:new Date().toISOString(),version:VERSION,allOk:results.every(item=>item.ok),sources:results};
 }
 
 export default {
@@ -984,7 +1199,8 @@ export default {
       if(url.pathname==="/api/table"||url.pathname==="/")return json(await getTable());
       if(url.pathname==="/api/scorers")return json(await getScorers());
       if(url.pathname==="/api/news")return json(await getNews(url.origin));
-      return json({error:"Not found. Use /health, /api/table, /api/scorers, /api/news or /api/image."},404);
+      if(url.pathname==="/api/sources")return json(await getSourceStatus());
+      return json({error:"Not found. Use /health, /api/table, /api/scorers, /api/news or /api/sources."},404);
     } catch(error) {
       return json({
         error:"The requested football information could not be retrieved.",
