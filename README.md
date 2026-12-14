@@ -40,7 +40,7 @@ It puts the full standings, each club's last five results with match details, th
 | Video highlights | ❌ | ✅ |
 | Cost | Free | Free |
 
-Google's layout changes from time to time, so treat that column as a general guide. This dashboard updates results after full time, once the public results source has been updated. It doesn't show live scores during a match.
+Google's layout changes from time to time, so treat that column as a general guide. This dashboard adds each result after full time, at its next refresh. It doesn't show live scores during a match.
 
 ## Set it up yourself (free)
 
@@ -121,7 +121,7 @@ All data is fetched live from public sources. None of it is stored in this repos
 
 | Data | Source |
 |---|---|
-| Results and standings | [Open-Matchday](https://github.com/oladeeayo/open-matchday) |
+| Results and standings | [Open-Matchday](https://github.com/oladeeayo/open-matchday), with ESPN filling in recent results it hasn't added yet |
 | Cards and kick-off times | ESPN's public scoreboard |
 | Top scorers, player photos and club crests | Fantasy Premier League and premierleague.com |
 | News | BBC Sport and The Guardian RSS feeds, ESPN |

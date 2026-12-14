@@ -1,5 +1,5 @@
 /**
- * Premier League data Worker v3.3
+ * Premier League data Worker v3.4
  *
  * Endpoints:
  *   GET /health       Worker health/version
@@ -13,12 +13,18 @@
  * dependencies and can change without notice; the page keeps a validated snapshot.
  */
 
-const VERSION = "3.3.0";
+const VERSION = "3.4.0";
 const SEASON = "2026-27";
 const CSV_URL = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/ENG_1_premier-league/results_2627.csv";
 const FPL_URL = "https://fantasy.premierleague.com/api/bootstrap-static/";
 const ESPN_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard";
 const ESPN_NEWS_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news";
+// The results CSV is updated in batches and can be a day or more behind. Completed
+// matches that ESPN already has, but the CSV does not, are added from ESPN. The scan
+// starts a few days before the CSV's latest result and is capped to stay inside the
+// free-plan subrequest limit.
+const RESULT_GAP_LOOKBACK_DAYS = 3;
+const MAX_RESULT_SCAN_DAYS = 10;
 const OPENVERSE_IMAGES_URL = "https://api.openverse.org/v1/images/";
 const CLUBS = [
   {name:"Arsenal",display:"Arsenal",short:"ARS",badge:3},
@@ -711,7 +717,30 @@ function formatUkKickoff(instantValue) {
   if(!Number.isFinite(instant.getTime()))throw new Error(`Invalid kickoff timestamp: ${instantValue}`);
   const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"}).formatToParts(instant);
   const value=type=>parts.find(part=>part.type===type)?.value||"";
-  return {time:`${value("hour")}:${value("minute")}`,tz:value("timeZoneName")||"UK time"};
+  // Some runtimes (including Cloudflare Workers) print "GMT+0"/"GMT+1" rather than GMT/BST.
+  const rawTz=value("timeZoneName")||"UK time";
+  const tz=({"GMT+0":"GMT","GMT+00:00":"GMT","UTC":"GMT","GMT+1":"BST","GMT+01:00":"BST"})[rawTz]||rawTz;
+  return {time:`${value("hour")}:${value("minute")}`,tz};
+}
+function londonDate(instantValue) {
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(instantValue));
+  const value=type=>parts.find(part=>part.type===type)?.value||"";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+function addDays(isoDate,days) {
+  const date=new Date(`${isoDate}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().slice(0,10);
+}
+// One ESPN scoreboard request per date, shared by the results scan and the card events,
+// so no date is requested twice. Recent dates use a short cache so new results appear quickly.
+function scoreboardLoader() {
+  const cache=new Map();
+  const recent=addDays(londonDate(Date.now()),-2);
+  return date=>{
+    if(!cache.has(date))cache.set(date,fetchJson(`${ESPN_SCOREBOARD_URL}?dates=${date.replace(/-/g,"")}`,12000,date>=recent?300:3600));
+    return cache.get(date);
+  };
 }
 function ukKickoff(date,sourceTime) {
   // Open-Matchday documents CSV kickoff times using its fixed CET-1 (UTC+1)
@@ -721,10 +750,17 @@ function ukKickoff(date,sourceTime) {
   const instant=`${date}T${sourceTime}:00+01:00`;
   return formatUkKickoff(instant);
 }
-function buildTable(csv,sourceLastModified=null) {
+function buildTable(csv,sourceLastModified=null,extraResults=[]) {
   const records=parseCsv(csv);
   const clubs=new Map(CLUBS.map(club=>[club.name,{...club,mp:0,w:0,d:0,l:0,gf:0,ga:0,gd:0,pts:0}]));
   const matches=[];const seen=new Set();
+  const tally=(home,away,hs,as)=>{
+    const h=clubs.get(home),a=clubs.get(away);
+    h.mp++;a.mp++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
+    if(hs>as){h.w++;h.pts+=3;a.l++;}
+    else if(as>hs){a.w++;a.pts+=3;h.l++;}
+    else{h.d++;a.d++;h.pts++;a.pts++;}
+  };
   for(const row of records){
     if(row.ft_home===""||row.ft_away==="")continue;
     const home=canonicalClub(row.home),away=canonicalClub(row.away);
@@ -739,11 +775,16 @@ function buildTable(csv,sourceLastModified=null) {
     const kickoff=ukKickoff(row.date,row.time);
     const match={date:row.date,time:kickoff.time,home,away,hs,as,tz:kickoff.tz,sourceCETMinus1Time:row.time,kickoffSource:"Open-Matchday",homeYellow,awayYellow,homeRed,awayRed,cardTotalsAvailable:[homeYellow,awayYellow,homeRed,awayRed].every(value=>value!==null)};
     matches.push(match);
-    const h=clubs.get(home),a=clubs.get(away);
-    h.mp++;a.mp++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
-    if(hs>as){h.w++;h.pts+=3;a.l++;}
-    else if(as>hs){a.w++;a.pts+=3;h.l++;}
-    else{h.d++;a.d++;h.pts++;a.pts++;}
+    tally(home,away,hs,as);
+  }
+  // Completed matches the CSV has not caught up with yet (see getMissingResults).
+  for(const extra of extraResults){
+    const key=`${extra.date}|${extra.home}|${extra.away}`;
+    if(seen.has(key))continue;
+    seen.add(key);
+    const kickoff=formatUkKickoff(extra.kickoffAt);
+    matches.push({date:extra.date,time:kickoff.time,home:extra.home,away:extra.away,hs:extra.hs,as:extra.as,tz:kickoff.tz,sourceCETMinus1Time:null,kickoffSource:"ESPN",resultSource:"ESPN",homeYellow:null,awayYellow:null,homeRed:null,awayRed:null,cardTotalsAvailable:false});
+    tally(extra.home,extra.away,extra.hs,extra.as);
   }
   if(matches.length<50||[...clubs.values()].some(team=>team.mp===0))throw new Error("The results CSV is incomplete; refusing to publish partial standings.");
   for(const team of clubs.values()){
@@ -752,7 +793,48 @@ function buildTable(csv,sourceLastModified=null) {
   }
   matches.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const teams=[...clubs.values()].sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.name.localeCompare(b.name));
-  return {season:SEASON,updatedAt:new Date().toISOString(),source:"Open-Matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",sourceLastModified,teams,matches,cardEvents:{},cardEventsSource:"ESPN public match event records",standingsNote:"Standings are recomputed from completed league results. Recent match kickoff times prefer ESPN event timestamps localised to Europe/London; the CSV fallback uses the source fixed CET-1 convention."};
+  return {season:SEASON,updatedAt:new Date().toISOString(),source:"Open-Matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",sourceLastModified,teams,matches,cardEvents:{},cardEventsSource:"ESPN public match event records",standingsNote:"Standings are recomputed from completed league results. Recent match kickoff times prefer ESPN event timestamps localised to Europe/London; the CSV fallback uses the source fixed CET-1 convention. Completed matches not yet in the results CSV are taken from ESPN until the CSV catches up."};
+}
+
+async function getMissingResults(csvText,loadScoreboard) {
+  const existing=new Set();let lastDate="";
+  for(const row of parseCsv(csvText)){
+    if(row.ft_home===""||row.ft_away==="")continue;
+    // A home/away pairing happens once a season, so it identifies the fixture even if
+    // the two sources disagree on the date.
+    existing.add(`${canonicalClub(row.home)}|${canonicalClub(row.away)}`);
+    if(row.date>lastDate)lastDate=row.date;
+  }
+  const today=londonDate(Date.now());
+  const earliest=addDays(today,-(MAX_RESULT_SCAN_DAYS-1));
+  let start=lastDate?addDays(lastDate,-RESULT_GAP_LOOKBACK_DAYS):earliest;
+  if(start<earliest)start=earliest;
+  const dates=[];
+  for(let date=start;date<=today;date=addDays(date,1))dates.push(date);
+  const added=[];const failedDates=[];
+  const responses=await Promise.allSettled(dates.map(date=>loadScoreboard(date)));
+  responses.forEach((response,index)=>{
+    if(response.status!=="fulfilled"){failedDates.push({date:dates[index],error:errMessage(response.reason)});return;}
+    for(const event of response.value.events||[]){
+      const competition=event.competitions?.[0];
+      if(!competition)continue;
+      const status=competition.status?.type||event.status?.type||{};
+      if(status.completed!==true||status.state!=="post"||/POSTPONED|CANCEL|ABANDON|FORFEIT|SUSPEND/i.test(status.name||""))continue;
+      const homeSide=competition.competitors?.find(item=>item.homeAway==="home");
+      const awaySide=competition.competitors?.find(item=>item.homeAway==="away");
+      const home=canonicalClub(homeSide?.team?.displayName||""),away=canonicalClub(awaySide?.team?.displayName||"");
+      if(!home||!away||home===away)continue;
+      const pair=`${home}|${away}`;
+      if(existing.has(pair))continue;
+      const hs=Number(homeSide.score),as=Number(awaySide.score);
+      if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)continue;
+      const kickoffAt=competition.date||event.date;
+      if(!Number.isFinite(new Date(kickoffAt).getTime()))continue;
+      existing.add(pair);
+      added.push({date:londonDate(kickoffAt),kickoffAt,home,away,hs,as});
+    }
+  });
+  return {matches:added,status:{source:"ESPN",csvLatestResult:lastDate||null,checkedDates:dates.length,failedDates,added:added.map(match=>`${match.date} ${match.home} ${match.hs}-${match.as} ${match.away}`)}};
 }
 
 function recentCardDates(matches) {
@@ -786,7 +868,7 @@ function extractCardEvents(competition,match) {
   }
   return result;
 }
-async function getCardEvents(matches) {
+async function getCardEvents(matches,loadScoreboard) {
   const {matches:targetMatches,dates}=recentCardDates(matches);
   const targetByKey=new Map(targetMatches.map(match=>[matchKey(match),match]));
   const events={};
@@ -794,7 +876,7 @@ async function getCardEvents(matches) {
   // Keep concurrency moderate. One scoreboard request returns all PL matches on that date.
   for(let index=0;index<dates.length;index+=4){
     const batch=dates.slice(index,index+4);
-    const responses=await Promise.allSettled(batch.map(date=>fetchJson(`${ESPN_SCOREBOARD_URL}?dates=${date.replace(/-/g,"")}`,12000,3600)));
+    const responses=await Promise.allSettled(batch.map(date=>loadScoreboard(date)));
     responses.forEach((response,offset)=>{
       const date=batch[offset];
       if(response.status!=="fulfilled"){failedDates.push({date,error:errMessage(response.reason)});return;}
@@ -830,14 +912,18 @@ async function getCardEvents(matches) {
   };
 }
 async function getTable() {
+  const fplPromise=fetchJson(FPL_URL,12000,900).catch(()=>null);
   const {text,lastModified}=await fetchText(CSV_URL,"text/csv",15000,300);
-  const table=buildTable(text,lastModified);
+  const loadScoreboard=scoreboardLoader();
+  const missing=await getMissingResults(text,loadScoreboard);
+  const table=buildTable(text,lastModified,missing.matches);
   const [cards,fpl]=await Promise.all([
-    getCardEvents(table.matches),
-    fetchJson(FPL_URL,12000,900).catch(()=>null)
+    getCardEvents(table.matches,loadScoreboard),
+    fplPromise
   ]);
   table.cardEvents=cards.events;
   table.cardEventsStatus=cards.status;
+  table.recentResultsStatus=missing.status;
 
   // Use the current official FPL team codes for badge URLs rather than relying
   // on a manually-maintained list (newly promoted clubs may otherwise be 0).
