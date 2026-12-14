@@ -2,21 +2,34 @@
 
 A free, self-hosted Premier League table you can run on your own Cloudflare account in about 15 minutes. You don't need to write any code, and there are no API keys or monthly costs.
 
-It puts the full standings, each club's last five results with match details, the top six scorers and the top ten Premier League news stories on one screen. It updates itself every 30 minutes.
+It puts the full standings, live scores, each club's next match and last five results, player stats and the top ten Premier League news stories on one screen. It updates itself, and it carries on into next season without any edits.
 
 ![Screenshot of the dashboard with a match popup open](docs/screenshot.png)
 
 ## What it does
 
-- **League table** with matches played, wins, draws, losses, goals for and against, goal difference, points and **matches remaining**.
-- **Last 5 form** for every club. Hover over (or tap) a result to see the date, the UK kick-off time, the score, and **every yellow and red card with the player's name and minute**.
-- **Top 6 goalscorers** with player photos and club crests, next to the table.
-- **Top 10 news stories** from BBC Sport, The Guardian and ESPN, ranked by freshness and relevance. Each story always has a picture: the article's own image, or a photo of the club it's about. Hover over the ⓘ to read a short summary.
+**The table**
+- **Full standings** with matches remaining, plus arrows showing who moved up or down since the last matchday, and a key for the Champions League, Europa League and relegation places.
+- **Last 5 form** for every club. Hover over (or tap) a result to see the score, the UK kick-off time, **every goal** and **every yellow and red card with the player and minute**.
+- **Next match** for every club, with the opponent's crest and whether it's home or away.
+- **Live scores** on match days: a strip of today's matches, with goals and cards as they happen. It checks every minute while games are on.
+- **Eight views:** the normal table, home only, away only, a form table (last 5 games), a projected final table, points gaps (to the top, the top four and safety), the latest matchday with the next fixtures, and season records such as the biggest win and the longest unbeaten run.
+- **Club pages:** tap a club for its full season of results, home and away records, next matches, top scorer and points gaps.
+
+**Players and news**
+- **Top 6 goalscorers, assists and bookings**, with player photos and club crests.
+- **Top 10 news stories** from BBC Sport, The Guardian and ESPN, with a picture for every story and a short summary. It shows no more than two stories about the same match, so the list stays varied. You can filter the news by club.
+
+**Everything else**
+- **Highlights your club** and marks results that are **new since your last visit**.
+- **Share the table as an image**, handy for group chats.
+- **Light or dark theme and a larger-text option.**
+- **Install it like an app** on your phone or computer.
 - **Updates itself** every 30 minutes, whenever you come back to the tab, or when you click **Update now**.
-- **Keeps working when something breaks.** Results, cards and top scorers each have backup sources, so if one goes down it switches to another automatically. If every source is down, it shows the last good data it saved instead of a blank page.
+- **Keeps working when something breaks.** Results, cards, player stats and fixtures each have backup sources, and the page says when a backup is in use. If every source is down, it shows the last good data it saved.
 - **Works on phones**, with a separate layout for small screens.
 - **Private if you want it.** You can put it behind a one-click Cloudflare sign-in so only your email address can open it.
-- **No ads, no analytics, no cookies.** The page only saves its last data in your own browser.
+- **No ads, no analytics, no cookies.** The page only saves its last data and your settings in your own browser.
 
 ## How it compares with Google's Premier League table
 
@@ -24,23 +37,26 @@ It puts the full standings, each club's last five results with match details, th
 |---|:---:|:---:|
 | Full standings (MP, W, D, L, GF, GA, GD, Pts) | ✅ | ✅ |
 | Last 5 results for each club | ✅ | ✅ |
+| Live scores during matches | ✅ | ✅ |
+| Upcoming fixtures | ✅ Next match and next round | ✅ |
 | Matches remaining column | ✅ | ❌ |
-| Cards for each recent match (player and minute) from the table | ✅ | ❌ (only on the match page) |
+| Movement since the last matchday | ✅ | ❌ |
+| Goals and cards (player and minute) from the table | ✅ | ❌ (only on the match page) |
+| Home, away and form tables | ✅ | ❌ |
+| Projected table, points gaps and season records | ✅ | ❌ |
 | Top scorers with photos beside the table | ✅ Top 6 | ✅ Top 3 |
-| Top 10 news stories with an image for every story | ✅ | ➖ Separate tab |
-| Short summary of each news story | ✅ | ❌ |
-| Table, scorers and news on one screen | ✅ | ❌ |
+| Assists and booking leaders | ✅ | ✅ |
+| Top 10 news stories with an image and summary, filterable by club | ✅ | ➖ Separate tab, no summaries |
+| Highlights your club and new results | ✅ | ❌ |
+| Share the table as an image | ✅ | ❌ |
 | Shows the last saved data if a source is down | ✅ | ❌ |
 | Your own link, optionally private | ✅ | ❌ |
 | Open source, so you can change anything | ✅ | ❌ |
-| Live scores during matches | ❌ | ✅ |
-| Upcoming fixtures | ❌ | ✅ |
 | Past seasons | ❌ | ✅ |
-| Assists and card leaders | ❌ | ✅ |
 | Video highlights | ❌ | ✅ |
 | Cost | Free | Free |
 
-Google's layout changes from time to time, so treat that column as a general guide. This dashboard adds each result after full time, at its next refresh. It doesn't show live scores during a match.
+Google's layout changes from time to time, so treat that column as a general guide.
 
 ## Set it up yourself (free)
 
@@ -53,10 +69,10 @@ You only need a web browser and a plain text editor (Notepad on Windows, TextEdi
 
 ### Step 1: Download the files
 
-Download the project as a ZIP: [**Download ZIP**](../../archive/refs/heads/main.zip). Unzip it. You need two files from inside:
+Download the project as a ZIP: [**Download ZIP**](../../archive/refs/heads/main.zip). Unzip it. You need two things from inside:
 
 - [`data-worker.js`](data-worker.js), the code for the data Worker
-- [`index.html`](index.html), the dashboard page
+- the [`website`](website) folder, which holds the dashboard: `index.html`, plus the files that let it install like an app
 
 ### Step 2: Create a free Cloudflare account
 
@@ -77,7 +93,7 @@ Download the project as a ZIP: [**Download ZIP**](../../archive/refs/heads/main.
 
 ### Step 4: Connect the page to your Worker
 
-1. Open `index.html` in your text editor.
+1. Open `website/index.html` in your text editor.
 2. Search for `YOUR-SUBDOMAIN` (it appears once, near the start of the script).
 3. Replace it with your own subdomain from Step 3. The line should look like this:
    ```js
@@ -85,16 +101,15 @@ Download the project as a ZIP: [**Download ZIP**](../../archive/refs/heads/main.
    ```
 4. Save the file.
 
-**Quick test:** double-click `index.html` to open it in your browser. After a few seconds the status bar should say *"Standings, scorers and news updated successfully."* If that's all you want, you can stop here and use the file from your computer.
+**Quick test:** double-click `website/index.html` to open it in your browser. After a few seconds the status bar should say *"Standings, player stats and news updated successfully."* If that's all you want, you can stop here and use the file from your computer.
 
 ### Step 5: Put the dashboard online
 
-1. Make a new folder containing only `index.html`.
-2. Go to [**Workers & Pages**](https://dash.cloudflare.com/?to=/:account/workers-and-pages), click **Create application**, then **Upload your static files**.
-3. Name it, for example `my-premier-league`, and upload the folder.
-4. Click **Deploy**. Your dashboard will be at `https://my-premier-league.YOUR-SUBDOMAIN.workers.dev`.
+1. Go to [**Workers & Pages**](https://dash.cloudflare.com/?to=/:account/workers-and-pages), click **Create application**, then **Upload your static files**.
+2. Name it, for example `my-premier-league`, and upload the **`website` folder**.
+3. Click **Deploy**. Your dashboard will be at `https://my-premier-league.YOUR-SUBDOMAIN.workers.dev`.
 
-> **Getting a 404 error?** Cloudflare only shows the page if `index.html` is at the top level of what you uploaded. Upload the folder (or a ZIP) that contains `index.html` directly, not a folder inside another folder.
+> **Getting a 404 error?** Cloudflare only shows the page if `index.html` is at the top level of what you uploaded. Upload the `website` folder itself (or a ZIP of its contents), not a folder that contains it.
 
 ### Step 6 (optional): Make it private
 
@@ -107,14 +122,20 @@ Now Cloudflare asks for a one-time code sent to your email before it shows the p
 
 **Don't** turn on Access for the `premier-league-data` Worker. The page needs to reach it directly.
 
+### Step 7 (optional): Install it like an app
+
+- **iPhone or iPad:** open your dashboard in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android or desktop Chrome:** open the browser menu and choose **Install app** or **Add to Home screen**.
+
 ## Good to know
 
-- **Cost:** everything here fits inside Cloudflare's free plan, which allows [100,000 Worker requests a day](https://developers.cloudflare.com/workers/platform/limits/). One person refreshing every 30 minutes uses only a tiny fraction of that.
+- **Options:** the ⚙ button sets your club, the text size and a light or dark theme. They're saved in your browser.
+- **New seasons need no edits.** The Worker works out the season and its 20 clubs from Fantasy Premier League, and the table starts updating from the first round.
+- **Cost:** everything fits inside Cloudflare's free plan, which allows [100,000 Worker requests a day](https://developers.cloudflare.com/workers/platform/limits/). One person using the dashboard, including live scores on match days, uses a small fraction of that.
 - **Your data Worker is public.** Anyone who knows its address can read the same football data from it. It's read-only and holds nothing personal.
 - **Checking the sources:** open `https://premier-league-data.YOUR-SUBDOMAIN.workers.dev/api/sources` to see whether each main and backup source is responding.
 - **News needs at least 10 stories.** If the news feeds return fewer, or block requests for a while, the dashboard keeps showing the last news it saved.
-- **New season:** this version is set up for 2026/27. When a new season starts, update `SEASON`, `CSV_URL` and the `CLUBS` list in `data-worker.js`, and `SEASON` in `index.html`.
-- **Updating the code:** repeat Step 3 (paste the new `data-worker.js`) or Step 5 (upload the new `index.html`), remembering to redo Step 4.
+- **Updating the code:** repeat Step 3 (paste the new `data-worker.js`) or Step 5 (upload the new `website` folder), remembering to redo Step 4.
 
 ## Where the data comes from
 
@@ -123,8 +144,9 @@ All data is fetched live from public sources. None of it is stored in this repos
 | Data | Source |
 |---|---|
 | Results and standings | [Open-Matchday](https://github.com/oladeeayo/open-matchday). Backups: Fantasy Premier League fixtures, then [football-data.co.uk](https://www.football-data.co.uk/). ESPN fills in recent results the source hasn't added yet |
-| Cards and kick-off times | ESPN's public scoreboard. Backup: Fantasy Premier League |
-| Top scorers, player photos and club crests | Fantasy Premier League and premierleague.com. Backup: ESPN statistics |
+| Live scores, goals, cards and kick-off times | ESPN's public scoreboard. Backup: Fantasy Premier League |
+| Fixtures | Fantasy Premier League. Backup: ESPN's scoreboard |
+| Season, clubs, player stats, player photos and club crests | Fantasy Premier League and premierleague.com. Backup: ESPN statistics |
 | News | BBC Sport and The Guardian RSS feeds, ESPN |
 | Article text for summaries | The publisher's page, or [Jina Reader](https://jina.ai/reader/) |
 | Backup news images | [TheSportsDB](https://www.thesportsdb.com/) and [Openverse](https://openverse.org/) |
